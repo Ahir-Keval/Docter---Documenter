@@ -1,0 +1,370 @@
+import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { File, Download, Trash2, Eye, RefreshCw, AlertCircle, Clock, FolderArchive, Layers, Hourglass } from 'lucide-react';
+import { apiClient } from '../api/client';
+import { useAppStore } from '../store/session';
+import { motion } from 'framer-motion';
+
+interface DocumentRecord {
+  id: number;
+  session_id: string;
+  filename: string;
+  file_size: number;
+  template_name: string;
+  total_changes: number;
+  status: string;
+  created_at: string;
+}
+
+interface BatchRecord {
+  id: number;
+  batch_id: string;
+  total_files: number;
+  completed_count: number;
+  status: string;
+  created_at: string;
+}
+
+const HistoryPage: React.FC = () => {
+  const navigate = useNavigate();
+  const setSession = useAppStore(state => state.setSession);
+
+  const [documents, setDocuments] = useState<DocumentRecord[]>([]);
+  const [batches, setBatches] = useState<BatchRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<'documents' | 'batches'>('documents');
+
+  const fetchHistory = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await apiClient.getHistory();
+      setDocuments(data.documents || []);
+      setBatches(data.batches || []);
+    } catch (err: any) {
+      setError(err.message || 'Failed to load document history');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchHistory();
+  }, []);
+
+  const [deleteTarget, setDeleteTarget] = useState<{ type: 'document' | 'batch'; id: string; name: string } | null>(null);
+
+  const confirmAndDelete = async () => {
+    if (!deleteTarget) return;
+    try {
+      await apiClient.deleteHistory(deleteTarget.type, deleteTarget.id);
+      fetchHistory();
+    } catch (err: any) {
+      alert('Failed to delete record: ' + err.message);
+    } finally {
+      setDeleteTarget(null);
+    }
+  };
+
+  const formatDate = (dateStr: string) => {
+    try {
+      const d = new Date(dateStr);
+      return d.toLocaleDateString() + ' ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    } catch {
+      return dateStr;
+    }
+  };
+
+  const getDaysRemaining = (createdDateStr: string) => {
+    try {
+      const created = new Date(createdDateStr);
+      const expires = new Date(created.getTime() + 7 * 24 * 60 * 60 * 1000);
+      const now = new Date();
+      const diffMs = expires.getTime() - now.getTime();
+      const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+      if (diffDays <= 0) return 'Expires soon';
+      if (diffDays === 1) return 'Expires in 1 day';
+      return `Expires in ${diffDays} days`;
+    } catch {
+      return '7-day retention';
+    }
+  };
+
+  return (
+    <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="container" style={{ padding: '2rem 1rem', maxWidth: '1000px' }}>
+      
+      {/* Header */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
+        <div>
+          <h1 className="h1" style={{ margin: 0, fontSize: '1.8rem', display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+            📜 My Document Library
+          </h1>
+          <p className="text-muted" style={{ margin: '0.25rem 0 0 0', fontSize: '0.95rem' }}>
+            All your uploaded, formatted single documents and batch processing sessions are saved here.
+          </p>
+        </div>
+
+        <button 
+          className="btn btn-secondary" 
+          onClick={fetchHistory}
+          style={{ gap: '0.4rem', fontSize: '0.85rem' }}
+        >
+          <RefreshCw size={14} className={loading ? "spin" : ""} /> Refresh Library
+        </button>
+      </div>
+
+      {/* 7-Day Storage Expiration Banner */}
+      <div 
+        style={{ 
+          padding: '0.85rem 1.25rem', borderRadius: 'var(--radius-md)', 
+          backgroundColor: 'rgba(245, 158, 11, 0.1)', border: '1px solid rgba(245, 158, 11, 0.3)',
+          display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.75rem',
+          fontSize: '0.9rem', color: '#92400E'
+        }}
+      >
+        <Hourglass size={20} color="#D97706" style={{ flexShrink: 0 }} />
+        <div>
+          <strong>Free Tier Auto-Expiration Notice:</strong> Documents & batch sessions are automatically purged after <strong>7 days</strong>. 
+          <span style={{ opacity: 0.85, marginLeft: '0.4rem' }}>(Pro subscriptions coming soon to extend retention to 1–3 months).</span>
+        </div>
+      </div>
+
+      {/* Navigation Tabs */}
+      <div style={{ display: 'flex', gap: '1rem', borderBottom: '2px solid var(--border)', marginBottom: '1.5rem' }}>
+        <button
+          onClick={() => setActiveTab('documents')}
+          style={{
+            padding: '0.6rem 1rem', border: 'none', background: 'none', cursor: 'pointer',
+            fontSize: '1rem', fontWeight: 600,
+            color: activeTab === 'documents' ? 'var(--accent)' : 'var(--text-muted)',
+            borderBottom: activeTab === 'documents' ? '3px solid var(--accent)' : '3px solid transparent',
+            marginBottom: '-2px', transition: 'all 0.15s ease'
+          }}
+        >
+          📄 Single Documents ({documents.length})
+        </button>
+
+        <button
+          onClick={() => setActiveTab('batches')}
+          style={{
+            padding: '0.6rem 1rem', border: 'none', background: 'none', cursor: 'pointer',
+            fontSize: '1rem', fontWeight: 600,
+            color: activeTab === 'batches' ? 'var(--accent)' : 'var(--text-muted)',
+            borderBottom: activeTab === 'batches' ? '3px solid var(--accent)' : '3px solid transparent',
+            marginBottom: '-2px', transition: 'all 0.15s ease'
+          }}
+        >
+          📁 Batch Operations ({batches.length})
+        </button>
+      </div>
+
+      {loading ? (
+        <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-muted)' }}>
+          <RefreshCw size={28} className="spin" style={{ margin: '0 auto 1rem' }} />
+          <p>Loading document library...</p>
+        </div>
+      ) : error ? (
+        <div style={{ color: 'var(--error)', backgroundColor: '#FEE2E2', padding: '1rem', borderRadius: 'var(--radius-md)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <AlertCircle size={20} />
+          <span>{error}</span>
+        </div>
+      ) : (
+        <>
+          {/* TAB 1: SINGLE DOCUMENTS */}
+          {activeTab === 'documents' && (
+            documents.length === 0 ? (
+              <div className="card" style={{ padding: '3rem', textAlign: 'center' }}>
+                <File size={48} color="var(--text-muted)" style={{ margin: '0 auto 1rem', opacity: 0.5 }} />
+                <h3>No documents in history yet</h3>
+                <p className="text-muted">Upload a document on the home page to begin formatting.</p>
+                <button className="btn btn-primary" onClick={() => navigate('/')} style={{ marginTop: '1rem' }}>
+                  Upload a Document
+                </button>
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                {documents.map((doc) => (
+                  <div 
+                    key={doc.session_id} 
+                    className="card"
+                    style={{ 
+                      padding: '1.25rem 1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                      flexWrap: 'wrap', gap: '1rem'
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', minWidth: '240px' }}>
+                      <div style={{ padding: '0.75rem', borderRadius: 'var(--radius-md)', backgroundColor: 'rgba(59, 130, 246, 0.1)', color: 'var(--accent)' }}>
+                        <File size={24} />
+                      </div>
+                      <div>
+                        <h4 style={{ margin: 0, fontSize: '1rem' }}>{doc.filename}</h4>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginTop: '0.25rem', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                          <span style={{ display: 'flex', alignItems: 'center', gap: '0.2rem' }}>
+                            <Clock size={12} /> {formatDate(doc.created_at)}
+                          </span>
+                          <span>•</span>
+                          <span>{(doc.file_size / 1024).toFixed(1)} KB</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+                      {/* Expiration Countdown Badge */}
+                      <span style={{ fontSize: '0.78rem', padding: '0.2rem 0.55rem', borderRadius: '4px', backgroundColor: '#FEF3C7', color: '#B45309', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+                        <Hourglass size={12} /> {getDaysRemaining(doc.created_at)}
+                      </span>
+
+                      {/* Badges */}
+                      <span style={{ fontSize: '0.8rem', padding: '0.2rem 0.6rem', borderRadius: '4px', backgroundColor: 'var(--bg-panel)', border: '1px solid var(--border)', fontWeight: 600 }}>
+                        {doc.template_name}
+                      </span>
+
+                      {doc.total_changes > 0 && (
+                        <span style={{ fontSize: '0.8rem', padding: '0.2rem 0.6rem', borderRadius: '4px', backgroundColor: '#D1FAE5', color: '#047857', fontWeight: 600 }}>
+                          {doc.total_changes} changes
+                        </span>
+                      )}
+
+                      {/* Action Buttons */}
+                      <button
+                        className="btn btn-primary"
+                        onClick={() => {
+                          setSession(doc.session_id, doc.filename);
+                          navigate('/preview');
+                        }}
+                        style={{ padding: '0.4rem 0.75rem', fontSize: '0.85rem', gap: '0.3rem' }}
+                      >
+                        <Eye size={15} /> Preview & Edit
+                      </button>
+
+                      <a
+                        href={apiClient.getDownloadUrl(doc.session_id)}
+                        className="btn btn-secondary"
+                        style={{ padding: '0.4rem 0.75rem', fontSize: '0.85rem', textDecoration: 'none', gap: '0.3rem' }}
+                      >
+                        <Download size={15} /> DOCX
+                      </a>
+
+                      <a
+                        href={apiClient.getPdfDownloadUrl(doc.session_id)}
+                        className="btn btn-secondary"
+                        style={{ padding: '0.4rem 0.75rem', fontSize: '0.85rem', textDecoration: 'none', gap: '0.3rem' }}
+                      >
+                        <Download size={15} /> PDF
+                      </a>
+
+                      <button
+                        onClick={() => setDeleteTarget({ type: 'document', id: doc.session_id, name: doc.filename })}
+                        style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--error)', padding: '0.4rem' }}
+                        title="Delete Document"
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )
+          )}
+
+          {/* TAB 2: BATCH OPERATIONS */}
+          {activeTab === 'batches' && (
+            batches.length === 0 ? (
+              <div className="card" style={{ padding: '3rem', textAlign: 'center' }}>
+                <Layers size={48} color="var(--text-muted)" style={{ margin: '0 auto 1rem', opacity: 0.5 }} />
+                <h3>No batch sessions in history</h3>
+                <p className="text-muted">Use Batch Mode on the upload page to format multiple files together.</p>
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                {batches.map((b) => (
+                  <div 
+                    key={b.batch_id} 
+                    className="card"
+                    style={{ 
+                      padding: '1.25rem 1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                      flexWrap: 'wrap', gap: '1rem'
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+                      <div style={{ padding: '0.75rem', borderRadius: 'var(--radius-md)', backgroundColor: 'rgba(16, 185, 129, 0.1)', color: '#059669' }}>
+                        <FolderArchive size={24} />
+                      </div>
+                      <div>
+                        <h4 style={{ margin: 0, fontSize: '1rem' }}>Batch ({b.total_files} Documents)</h4>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginTop: '0.25rem', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                          <span style={{ display: 'flex', alignItems: 'center', gap: '0.2rem' }}>
+                            <Clock size={12} /> {formatDate(b.created_at)}
+                          </span>
+                          <span>•</span>
+                          <span>Batch ID: {b.batch_id.slice(0, 8)}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+                      {/* Expiration Countdown Badge */}
+                      <span style={{ fontSize: '0.78rem', padding: '0.2rem 0.55rem', borderRadius: '4px', backgroundColor: '#FEF3C7', color: '#B45309', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+                        <Hourglass size={12} /> {getDaysRemaining(b.created_at)}
+                      </span>
+
+                      <span style={{ fontSize: '0.85rem', padding: '0.25rem 0.65rem', borderRadius: '4px', backgroundColor: '#D1FAE5', color: '#047857', fontWeight: 600 }}>
+                        {b.completed_count} / {b.total_files} Formatted
+                      </span>
+
+                      <a
+                        href={apiClient.getBatchZipDownloadUrl(b.batch_id)}
+                        className="btn btn-primary"
+                        style={{ padding: '0.4rem 0.85rem', fontSize: '0.85rem', textDecoration: 'none', gap: '0.4rem', backgroundColor: '#059669', borderColor: '#059669' }}
+                      >
+                        <FolderArchive size={16} /> Download .ZIP
+                      </a>
+
+                      <button
+                        onClick={() => setDeleteTarget({ type: 'batch', id: b.batch_id, name: `Batch (${b.total_files} files)` })}
+                        style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--error)', padding: '0.4rem' }}
+                        title="Delete Batch"
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )
+          )}
+        </>
+      )}
+
+      {/* Confirmation Delete Modal */}
+      {deleteTarget && (
+        <div style={{
+          position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
+          backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 1000,
+          display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem'
+        }}>
+          <div className="card" style={{ maxWidth: '420px', width: '100%', padding: '1.75rem', textAlign: 'center' }}>
+            <div style={{ width: '48px', height: '48px', borderRadius: '50%', backgroundColor: '#FEE2E2', color: '#DC2626', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1rem' }}>
+              <Trash2 size={24} />
+            </div>
+            <h3 style={{ margin: '0 0 0.5rem 0' }}>Delete {deleteTarget.type === 'batch' ? 'Batch Collection' : 'Document'}?</h3>
+            <p className="text-muted" style={{ fontSize: '0.9rem', marginBottom: '1.5rem' }}>
+              Are you sure you want to delete <strong>"{deleteTarget.name}"</strong>? This will permanently remove the file and formatting history.
+            </p>
+            <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center' }}>
+              <button className="btn btn-secondary" onClick={() => setDeleteTarget(null)} style={{ flex: 1 }}>
+                Cancel
+              </button>
+              <button className="btn btn-primary" onClick={confirmAndDelete} style={{ flex: 1, backgroundColor: '#DC2626', borderColor: '#DC2626' }}>
+                Yes, Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </motion.div>
+  );
+};
+
+export default HistoryPage;

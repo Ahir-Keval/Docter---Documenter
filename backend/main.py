@@ -1,0 +1,839 @@
+import os
+import time
+from fastapi import FastAPI, UploadFile, File, HTTPException, BackgroundTasks, Header
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from typing import Dict, Any, List, Optional
+from pydantic import BaseModel
+
+from backend.storage.session import SessionManager
+from backend.parser.models import DocumentModel
+from backend.parser.extractor import extract_document
+from backend.classifier.rule_based import classify_elements
+from backend.classifier.llm_batch import refine_classifications_with_llm
+from backend.llm import get_provider
+from backend.formatter.engine import run_formatting_pipeline
+from backend.formatter.pre_process import split_merged_paragraphs
+from backend.formatter.diff import load_changes, get_change_summary
+from backend.templates import list_templates
+import docx
+from backend.preview.render import render_document_preview, get_page_image_base64, get_total_pages_count
+from backend.report.summary import generate_summary
+from backend.classifier.auditor import audit_document
+from backend.database import (
+    save_document_record,
+    save_batch_record,
+    update_batch_record,
+    get_all_history,
+    delete_history_record,
+)
+
+app = FastAPI(title="AI Document Formatter API", version="0.1.0")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+@app.post("/upload")
+async def upload_document(file: UploadFile = File(...)):
+    """Accept .docx, store in session temp dir, return session_id"""
+    if not file.filename.endswith(".docx"):
+        raise HTTPException(status_code=400, detail="Only .docx files are supported")
+        
+    session_id = SessionManager.create_session()
+    doc_path = await SessionManager.save_upload(session_id, file)
+    save_document_record(session_id, file.filename, os.path.getsize(doc_path), status="uploaded")
+    return {"session_id": session_id, "filename": file.filename}
+
+@app.post("/analyze/{session_id}")
+async def analyze_document(session_id: str, provider_type: str = "groq", api_key: str = "", model: str = ""):
+    """Parse + classify -> return DocumentModel + FormattingPlan"""
+    session_dir = SessionManager.get_session_dir(session_id)
+    doc_path = os.path.join(session_dir, "original.docx")
+    
+    if not os.path.exists(doc_path):
+        raise HTTPException(status_code=404, detail="Session or document not found")
+        
+    start_time = time.time()
+        
+    # Pre-process: split merged paragraphs before parsing
+    doc = docx.Document(doc_path)
+    split_merged_paragraphs(doc)
+    doc.save(doc_path)
+
+    # 1. Parse
+    document_model = extract_document(doc_path)
+    
+    # 2. Rule-based classification
+    document_model.elements = classify_elements(document_model.elements)
+    
+    # 3. LLM classification for low confidence
+    provider = get_provider(provider_type, api_key, model)
+    if provider:
+        if not api_key and provider_type in ["gemini"]:
+            raise HTTPException(status_code=400, detail="API key is required for the selected provider.")
+        document_model.elements = await refine_classifications_with_llm(document_model.elements, provider)
+        
+    # Save elapsed time to be used in the report later
+    elapsed = time.time() - start_time
+    with open(os.path.join(session_dir, "timing.txt"), "w") as f:
+        f.write(str(elapsed))
+        
+    # Save document model to disk so we don't lose LLM classifications in approve_plan
+    with open(os.path.join(session_dir, "document_model.json"), "w") as f:
+        f.write(document_model.model_dump_json())
+        
+    # Build plan summary
+    stats = {}
+    for el in document_model.elements:
+        role = el.role or "unknown"
+        stats[role] = stats.get(role, 0) + 1
+        
+    plan_items = [
+        {"id": "apply_template", "description": "Apply selected template styles", "enabled": True},
+        {"id": "fix_headings", "description": "Standardize heading hierarchy", "enabled": True},
+        {"id": "fix_lists", "description": "Convert manual lists to native Word lists", "enabled": True},
+        {"id": "add_toc", "description": "Generate Table of Contents", "enabled": True},
+        {"id": "add_page_numbers", "description": "Add page numbers", "enabled": True},
+        {
+            "id": "strict_cleanup",
+            "description": "✨ Pixel-perfect cleanup — remove blank lines, fix double spaces, normalize fonts & spacing to your document's own style",
+            "enabled": False,
+        },
+    ]
+    
+    # Run Diagnostic Audit
+    audit_report = audit_document(doc_path, document_model)
+
+    return {
+        "session_id": session_id,
+        "document": document_model.model_dump(),
+        "audit": audit_report,
+        "plan": {
+            "session_id": session_id,
+            "summary": stats,
+            "items": plan_items
+        }
+    }
+
+@app.get("/templates")
+async def get_templates():
+    """Return available template options for the frontend."""
+    return {"templates": list_templates()}
+
+@app.post("/approve/{session_id}")
+async def approve_plan(
+    session_id: str,
+    plan: Dict[str, Any],
+    template_name: str = "Business Report",
+    strict_mode: bool = False,
+):
+    """Accept approved plan, run formatting pipeline."""
+    session_dir = SessionManager.get_session_dir(session_id)
+    doc_path = os.path.join(session_dir, "original.docx")
+    out_path = os.path.join(session_dir, "formatted.docx")
+    
+    if not os.path.exists(doc_path):
+        raise HTTPException(status_code=404, detail="Session or document not found")
+        
+    # Load from cache to preserve LLM classifications
+    model_path = os.path.join(session_dir, "document_model.json")
+    if os.path.exists(model_path):
+        with open(model_path, "r") as f:
+            document_model = DocumentModel.model_validate_json(f.read())
+    else:
+        document_model = extract_document(doc_path)
+        document_model.elements = classify_elements(document_model.elements)
+
+    # Also check if strict_mode is embedded in the plan items
+    plan_items = plan.get("items", [])
+    has_strict_item = any(
+        item.get("id") == "strict_cleanup" and item.get("enabled", False)
+        for item in plan_items
+    )
+    effective_strict = strict_mode or has_strict_item
+    
+    run_formatting_pipeline(
+        input_path=doc_path, 
+        output_path=out_path, 
+        document_model=document_model, 
+        plan=plan, 
+        template_name=template_name,
+        strict_mode=effective_strict,
+        session_dir=session_dir,
+    )
+    
+    changes = load_changes(session_dir)
+    save_document_record(
+        session_id=session_id,
+        filename="formatted.docx",
+        file_size=os.path.getsize(out_path) if os.path.exists(out_path) else 0,
+        template_name=template_name,
+        total_changes=len(changes),
+        status="completed"
+    )
+    
+    return {"status": "success", "session_id": session_id, "file_ready": True}
+
+
+class CustomStyleRequest(BaseModel):
+    font_family: str = "Calibri"
+    line_spacing: float = 1.15
+    margin_inches: float = 1.0
+    accent_color: str = "1E3A8A"
+    heading_font_family: Optional[str] = None
+    body_font_size_pt: float = 11.0
+    h1_size_pt: float = 16.0
+    h2_size_pt: float = 13.0
+    auto_number_headings: bool = False
+    add_toc: bool = False
+
+
+@app.post("/customize/{session_id}")
+async def customize_style(session_id: str, req: CustomStyleRequest):
+    """Re-formats the document with custom user style overrides and updates previews."""
+    session_dir = SessionManager.get_session_dir(session_id)
+    doc_path = os.path.join(session_dir, "original.docx")
+    out_path = os.path.join(session_dir, "formatted.docx")
+
+    if not os.path.exists(doc_path):
+        raise HTTPException(status_code=404, detail="Session or original document not found")
+
+    model_path = os.path.join(session_dir, "document_model.json")
+    if os.path.exists(model_path):
+        with open(model_path, "r") as f:
+            document_model = DocumentModel.model_validate_json(f.read())
+    else:
+        document_model = extract_document(doc_path)
+        document_model.elements = classify_elements(document_model.elements)
+
+    from backend.templates import build_custom_template
+    custom_template = build_custom_template(
+        font_family=req.font_family,
+        line_spacing=req.line_spacing,
+        margin_inches=req.margin_inches,
+        accent_color=req.accent_color,
+        heading_font_family=req.heading_font_family,
+        body_font_size_pt=req.body_font_size_pt,
+        h1_size_pt=req.h1_size_pt,
+        h2_size_pt=req.h2_size_pt,
+    )
+
+    plan_items = [
+        {"id": "apply_template", "enabled": True},
+        {"id": "fix_headings", "enabled": True},
+        {"id": "fix_lists", "enabled": True},
+        {"id": "strict_cleanup", "enabled": True},
+    ]
+    if req.auto_number_headings:
+        plan_items.append({"id": "auto_number_headings", "enabled": True})
+    if req.add_toc:
+        plan_items.append({"id": "add_toc", "enabled": True})
+
+    plan = {"items": plan_items}
+
+    run_formatting_pipeline(
+        input_path=doc_path,
+        output_path=out_path,
+        document_model=document_model,
+        plan=plan,
+        template_name="Custom Style",
+        strict_mode=True,
+        session_dir=session_dir,
+        custom_template=custom_template,
+    )
+
+    for fname in os.listdir(session_dir):
+        if (fname.startswith("formatted_page-") or fname.startswith("page-")) and fname.endswith(".png"):
+            try:
+                os.remove(os.path.join(session_dir, fname))
+            except Exception:
+                pass
+
+    render_document_preview(out_path, session_dir, prefix="formatted_page", force_rerender=True)
+
+    return {"status": "success", "session_id": session_id, "file_ready": True}
+
+@app.get("/preview/{session_id}/{page}")
+async def get_preview(session_id: str, page: int, mode: str = "formatted"):
+    """Return PNG preview image for a page (mode: 'formatted' or 'original')"""
+    session_dir = SessionManager.get_session_dir(session_id)
+    target_filename = "original.docx" if mode == "original" else "formatted.docx"
+    doc_path = os.path.join(session_dir, target_filename)
+
+    if not os.path.exists(doc_path):
+        raise HTTPException(status_code=404, detail=f"{mode.capitalize()} document not found")
+
+    prefix = "original_page" if mode == "original" else "formatted_page"
+
+    # Render if we haven't already
+    if not os.path.exists(os.path.join(session_dir, f"{prefix}-1.png")) and not os.path.exists(os.path.join(session_dir, f"{prefix}-01.png")):
+        success = render_document_preview(doc_path, session_dir, prefix=prefix)
+        if not success:
+            raise HTTPException(status_code=500, detail=f"Preview rendering failed for {mode}")
+
+    img_base64 = get_page_image_base64(session_dir, page, prefix=prefix)
+    if not img_base64:
+        raise HTTPException(status_code=404, detail=f"Page {page} not found for {mode}")
+
+    total_pages = get_total_pages_count(session_dir, prefix=prefix)
+    formatted_pages = get_total_pages_count(session_dir, prefix="formatted_page")
+    original_pages = get_total_pages_count(session_dir, prefix="original_page")
+    max_pages = max(formatted_pages, original_pages)
+
+    return {
+        "session_id": session_id,
+        "page": page,
+        "mode": mode,
+        "total_pages": total_pages,
+        "formatted_total_pages": formatted_pages,
+        "original_total_pages": original_pages,
+        "max_total_pages": max_pages,
+        "image_data": img_base64
+    }
+
+@app.get("/download/{session_id}")
+async def download_document(session_id: str):
+    """Stream the formatted .docx"""
+    session_dir = SessionManager.get_session_dir(session_id)
+    formatted_path = os.path.join(session_dir, "formatted.docx")
+    
+    if not os.path.exists(formatted_path):
+        raise HTTPException(status_code=404, detail="Formatted document not found")
+        
+    return FileResponse(
+        path=formatted_path,
+        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        filename="formatted.docx"
+    )
+
+@app.get("/download-pdf/{session_id}")
+async def download_pdf_document(session_id: str):
+    """Stream the formatted PDF version"""
+    from backend.exporter.converter import convert_docx_to_pdf
+    session_dir = SessionManager.get_session_dir(session_id)
+    formatted_path = os.path.join(session_dir, "formatted.docx")
+    pdf_path = os.path.join(session_dir, "formatted.pdf")
+
+    if not os.path.exists(formatted_path):
+        raise HTTPException(status_code=404, detail="Formatted document not found")
+
+    if not os.path.exists(pdf_path):
+        success = convert_docx_to_pdf(formatted_path, pdf_path)
+        if not success or not os.path.exists(pdf_path):
+            raise HTTPException(status_code=500, detail="PDF conversion failed on server")
+
+    return FileResponse(
+        path=pdf_path,
+        media_type="application/pdf",
+        filename="formatted.pdf"
+    )
+
+@app.get("/report/{session_id}")
+async def get_report(session_id: str):
+    """Return FormattingSummary JSON with changes list."""
+    session_dir = SessionManager.get_session_dir(session_id)
+    doc_path = os.path.join(session_dir, "original.docx")
+    
+    if not os.path.exists(doc_path):
+        raise HTTPException(status_code=404, detail="Session not found")
+        
+    model_path = os.path.join(session_dir, "document_model.json")
+    if os.path.exists(model_path):
+        with open(model_path, "r") as f:
+            document_model = DocumentModel.model_validate_json(f.read())
+    else:
+        document_model = extract_document(doc_path)
+        document_model.elements = classify_elements(document_model.elements)
+    
+    timing = 0.0
+    try:
+        with open(os.path.join(session_dir, "timing.txt"), "r") as f:
+            timing = float(f.read())
+    except:
+        pass
+        
+    summary = generate_summary(document_model, elapsed_time_s=timing)
+
+    # Load change diff log (populated when strict_mode was used)
+    changes = load_changes(session_dir)
+    change_summary = get_change_summary(
+        # Reconstruct ChangeRecord-like objects for summary
+        [type('CR', (), {'change_type': c['change_type']})() for c in changes]
+    )
+
+    return {
+        "session_id": session_id,
+        "summary": summary,
+        "changes": changes,
+        "change_summary": change_summary,
+        "total_changes": len(changes),
+    }
+
+@app.post("/settings/test-connection")
+async def test_connection(config: Dict[str, str]):
+    """Test LLM provider key"""
+    provider_type = config.get("provider", "groq")
+    api_key = config.get("api_key", "")
+    model = config.get("model", "")
+    
+    provider = get_provider(provider_type, api_key, model)
+    if not provider:
+        return {"status": "error", "message": "Unknown provider"}
+        
+    success = await provider.test_connection()
+    if success:
+        return {"status": "success", "message": "Connection OK"}
+    else:
+        return {"status": "error", "message": "Connection failed"}
+
+
+class BatchProcessRequest(BaseModel):
+    template_name: str = "Native"
+    strict_mode: bool = True
+    font_family: Optional[str] = None
+    body_font_size_pt: Optional[float] = None
+    h1_size_pt: Optional[float] = None
+    h2_size_pt: Optional[float] = None
+    line_spacing: Optional[float] = None
+    margin_inches: Optional[float] = None
+    accent_color: Optional[str] = None
+
+
+@app.post("/batch/upload")
+async def upload_batch_files(files: List[UploadFile] = File(...)):
+    """Upload multiple .docx files for batch formatting."""
+    if not files:
+        raise HTTPException(status_code=400, detail="No files provided")
+
+    for file in files:
+        if not file.filename.endswith(".docx"):
+            raise HTTPException(status_code=400, detail=f"File {file.filename} is not a .docx file")
+
+    from backend.storage.batch import BatchManager
+    batch_id = BatchManager.create_batch()
+    items = await BatchManager.save_batch_uploads(batch_id, files)
+    save_batch_record(batch_id, len(items), status="ready")
+
+    return {
+        "status": "success",
+        "batch_id": batch_id,
+        "total_files": len(items),
+        "items": items
+    }
+
+
+@app.post("/batch/process/{batch_id}")
+async def process_batch(batch_id: str, req: BatchProcessRequest):
+    """Process all documents in a batch session with specified template / custom styles."""
+    from backend.storage.batch import BatchManager
+    from backend.templates import build_custom_template
+
+    metadata = BatchManager.get_batch_metadata(batch_id)
+    if not metadata:
+        raise HTTPException(status_code=404, detail="Batch session not found")
+
+    items = metadata.get("items", [])
+    metadata["status"] = "processing"
+    BatchManager.update_batch_metadata(batch_id, metadata)
+
+    if req.font_family or req.body_font_size_pt or req.accent_color:
+        custom_template = build_custom_template(
+            font_family=req.font_family or "Calibri",
+            line_spacing=req.line_spacing or 1.15,
+            margin_inches=req.margin_inches or 1.0,
+            accent_color=req.accent_color or "1E3A8A",
+            body_font_size_pt=req.body_font_size_pt or 11.0,
+            h1_size_pt=req.h1_size_pt or 16.0,
+            h2_size_pt=req.h2_size_pt or 13.0,
+        )
+        template_name = "Custom Style"
+    else:
+        custom_template = None
+        template_name = req.template_name
+
+    plan = {
+        "items": [
+            {"id": "apply_template", "enabled": True},
+            {"id": "fix_headings", "enabled": True},
+            {"id": "fix_lists", "enabled": True},
+            {"id": "strict_cleanup", "enabled": True},
+        ]
+    }
+
+    completed_count = 0
+    for item in items:
+        session_id = item["session_id"]
+        session_dir = SessionManager.get_session_dir(session_id)
+        doc_path = os.path.join(session_dir, "original.docx")
+        out_path = os.path.join(session_dir, "formatted.docx")
+
+        item["status"] = "processing"
+        BatchManager.update_batch_metadata(batch_id, metadata)
+
+        try:
+            document_model = extract_document(doc_path)
+            document_model.elements = classify_elements(document_model.elements)
+
+            run_formatting_pipeline(
+                input_path=doc_path,
+                output_path=out_path,
+                document_model=document_model,
+                plan=plan,
+                template_name=template_name,
+                strict_mode=req.strict_mode,
+                session_dir=session_dir,
+                custom_template=custom_template,
+            )
+
+            render_document_preview(out_path, session_dir, prefix="formatted_page", force_rerender=True)
+
+            changes = load_changes(session_dir)
+            item["status"] = "completed"
+            item["changes_count"] = len(changes)
+            completed_count += 1
+
+        except Exception as e:
+            item["status"] = "error"
+            item["error"] = str(e)
+
+        metadata["completed_count"] = completed_count
+        BatchManager.update_batch_metadata(batch_id, metadata)
+
+    metadata["status"] = "completed"
+    BatchManager.update_batch_metadata(batch_id, metadata)
+    update_batch_record(batch_id, completed_count, "completed")
+
+    return {
+        "status": "success",
+        "batch_id": batch_id,
+        "total_files": len(items),
+        "completed_count": completed_count,
+        "items": items
+    }
+
+
+@app.get("/batch/status/{batch_id}")
+async def get_batch_status(batch_id: str):
+    """Return status and items metadata for a batch."""
+    from backend.storage.batch import BatchManager
+    metadata = BatchManager.get_batch_metadata(batch_id)
+    if not metadata:
+        raise HTTPException(status_code=404, detail="Batch session not found")
+    return metadata
+
+
+@app.get("/batch/download-zip/{batch_id}")
+async def download_batch_zip(batch_id: str):
+    """Download a .zip package of all formatted documents in the batch."""
+    from backend.storage.batch import BatchManager
+    zip_path = BatchManager.create_batch_zip(batch_id)
+    if not os.path.exists(zip_path):
+        raise HTTPException(status_code=404, detail="Zip file creation failed")
+
+    return FileResponse(
+        path=zip_path,
+        media_type="application/zip",
+        filename=f"Batch_Formatted_{batch_id[:8]}.zip"
+    )
+
+
+@app.get("/history")
+async def get_history():
+    """Return past document and batch history from SQLite database."""
+    return get_all_history()
+
+
+@app.delete("/history/{record_type}/{record_id}")
+async def delete_history(record_type: str, record_id: str):
+    """Delete a document or batch from SQLite database and session files."""
+    delete_history_record(record_type, record_id)
+    if record_type == "document":
+        SessionManager.cleanup_session(record_id)
+    return {"status": "success", "message": "Record deleted"}
+
+
+class QuestionRequest(BaseModel):
+    question: str
+    history: Optional[List[Dict[str, str]]] = []
+
+
+@app.post("/documents/{session_id}/ask")
+async def ask_question_endpoint(session_id: str, req: QuestionRequest, x_api_key: Optional[str] = Header(None)):
+    """Stream AI Q&A answer using Groq API + Pinecone vector search."""
+    from backend.rag.service import RAGService
+    return RAGService.ask_question(session_id, req.question, req.history or [], api_key=x_api_key)
+
+
+@app.post("/documents/{session_id}/index")
+async def index_document_endpoint(session_id: str, background_tasks: BackgroundTasks):
+    """Index document text into Pinecone vector store in background."""
+    from backend.rag.service import RAGService
+    background_tasks.add_task(RAGService.process_and_index_document, session_id)
+    return {"status": "processing", "message": "Indexing started in background"}
+
+
+@app.get("/documents/{session_id}/chats")
+async def get_chats_endpoint(session_id: str):
+    """Retrieve saved Q&A chat history for a session."""
+    from backend.database import get_chat_history
+    return get_chat_history(session_id)
+
+
+@app.delete("/documents/{session_id}/chats")
+async def clear_chats_endpoint(session_id: str):
+    """Clear saved Q&A chat history for a session."""
+    from backend.database import clear_chat_history
+    clear_chat_history(session_id)
+    return {"status": "success", "message": "Chat history cleared"}
+
+
+@app.post("/sample/{sample_type}")
+async def create_sample_session(sample_type: str):
+    """Generates a sample document session for 1-click testing."""
+    from docx import Document
+    import uuid
+
+    session_id = SessionManager.create_session()
+    session_dir = SessionManager.get_session_dir(session_id)
+    doc_path = os.path.join(session_dir, "original.docx")
+
+    doc = Document()
+    if sample_type == "report":
+        filename = "Sample_Project_Report.docx"
+        doc.add_heading("PROJECT REPORT", level=1)
+        doc.add_heading("Inventory Management System", level=2)
+        doc.add_paragraph("This project aims to streamline inventory tracking, purchasing, sales, and reporting for small and medium businesses.")
+        doc.add_heading("Objectives", level=3)
+        doc.add_paragraph("• Reduce manual inventory tracking.")
+        doc.add_paragraph("• Improve stock visibility.")
+        doc.add_paragraph("• Generate business reports.")
+        doc.add_heading("Methodology", level=3)
+        doc.add_paragraph("The project was developed after gathering requirements from users and testing each module individually.")
+    elif sample_type == "proposal":
+        filename = "Sample_Business_Proposal.docx"
+        doc.add_heading("BUSINESS PROPOSAL", level=1)
+        doc.add_heading("AI Automation Platform", level=2)
+        doc.add_paragraph("We propose building an enterprise AI platform that automates document processing, data extraction, and workflow management.")
+        doc.add_heading("Key Features", level=3)
+        doc.add_paragraph("• Automated Document Cleaning")
+        doc.add_paragraph("• RAG Chat & Semantic Search")
+        doc.add_paragraph("• Multi-format PDF Export")
+    else:
+        filename = "Sample_Academic_Paper.docx"
+        doc.add_heading("RESEARCH PAPER", level=1)
+        doc.add_heading("Neural Networks in Document Processing", level=2)
+        doc.add_paragraph("This study evaluates the effectiveness of transformer architectures in identifying structural elements within unstructured text.")
+
+    doc.save(doc_path)
+    save_document_record(session_id, filename, os.path.getsize(doc_path), "Native", 0, "uploaded")
+    return {"session_id": session_id, "filename": filename}
+
+
+class RewriteRequest(BaseModel):
+    text: str
+    mode: str  # "executive", "simplify", "shorten", "grammar"
+
+
+@app.post("/documents/{session_id}/rewrite")
+async def rewrite_paragraph_endpoint(session_id: str, req: RewriteRequest, x_api_key: Optional[str] = Header(None)):
+    """Rewrites paragraph text according to selected tone using Groq API."""
+    import groq
+    from backend.rag.config import rag_settings
+    
+    api_key = x_api_key or rag_settings.GROQ_API_KEY
+    client = groq.Groq(api_key=api_key)
+
+    prompts = {
+        "executive": "Rewrite the following text into a formal, highly polished executive business tone. Return ONLY the rewritten text without preambles:",
+        "simplify": "Simplify the following text so it is very easy to understand for general readers. Return ONLY the rewritten text without preambles:",
+        "shorten": "Shorten the following text while preserving all key facts. Return ONLY the concise rewritten text without preambles:",
+        "grammar": "Fix all grammar, punctuation, and active voice issues in the following text. Return ONLY the corrected text without preambles:"
+    }
+
+    prompt = prompts.get(req.mode, prompts["executive"]) + f"\n\nText: {req.text}"
+
+    try:
+        chat_completion = client.chat.completions.create(
+            messages=[{"role": "user", "content": prompt}],
+            model="llama-3.1-8b-instant",
+            temperature=0.3,
+            max_tokens=500,
+        )
+        rewritten = chat_completion.choices[0].message.content.strip()
+        return {"status": "success", "rewritten_text": rewritten}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/documents/{session_id}/layout-inspect")
+async def inspect_layout_endpoint(session_id: str):
+    """Inspects document layout boundaries, page counts, and orphan/widow risks."""
+    from docx import Document
+    session_dir = SessionManager.get_session_dir(session_id)
+    doc_path = os.path.join(session_dir, "formatted.docx")
+    if not os.path.exists(doc_path):
+        doc_path = os.path.join(session_dir, "original.docx")
+
+    if not os.path.exists(doc_path):
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    doc = Document(doc_path)
+    total_paragraphs = len(doc.paragraphs)
+    heading_count = 0
+    orphan_risks = 0
+    headings_without_keep = 0
+
+    for p in doc.paragraphs:
+        if p.style and p.style.name and p.style.name.startswith("Heading"):
+            heading_count += 1
+            if not p.paragraph_format.keep_with_next:
+                headings_without_keep += 1
+        if len(p.text.split()) < 5 and len(p.text.strip()) > 0:
+            orphan_risks += 1
+
+    return {
+        "status": "success",
+        "total_paragraphs": total_paragraphs,
+        "heading_count": heading_count,
+        "headings_without_keep_with_next": headings_without_keep,
+        "orphan_line_risks": orphan_risks,
+        "estimated_pages": max(1, total_paragraphs // 12 + 1),
+    }
+
+
+@app.post("/documents/{session_id}/fix-layout-breaks")
+async def fix_layout_breaks_endpoint(session_id: str):
+    """Enforces keep_with_next and widow_control across all headings and paragraphs."""
+    from docx import Document
+    session_dir = SessionManager.get_session_dir(session_id)
+    formatted_path = os.path.join(session_dir, "formatted.docx")
+    if not os.path.exists(formatted_path):
+        formatted_path = os.path.join(session_dir, "original.docx")
+
+    if not os.path.exists(formatted_path):
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    doc = Document(formatted_path)
+    fixed_count = 0
+
+    for p in doc.paragraphs:
+        if p.style and p.style.name and p.style.name.startswith("Heading"):
+            p.paragraph_format.keep_with_next = True
+            fixed_count += 1
+        p.paragraph_format.widow_control = True
+
+    output_path = os.path.join(session_dir, "formatted.docx")
+    doc.save(output_path)
+
+    # Re-render previews in session_dir with formatted_page prefix
+    from backend.exporter.converter import convert_docx_to_pdf
+    from backend.preview.render import render_document_preview
+    pdf_path = os.path.join(session_dir, "formatted.pdf")
+    convert_docx_to_pdf(output_path, pdf_path)
+    render_document_preview(output_path, session_dir, prefix="formatted_page", force_rerender=True)
+
+    return {"status": "success", "fixed_count": fixed_count, "message": f"Fixed {fixed_count} heading page breaks & widow controls"}
+
+
+@app.get("/documents/{session_id}/paragraphs")
+async def get_document_paragraphs(session_id: str):
+    """Returns list of text paragraphs from original/formatted document for interactive preview selection."""
+    from docx import Document
+    session_dir = SessionManager.get_session_dir(session_id)
+    doc_path = os.path.join(session_dir, "formatted.docx")
+    if not os.path.exists(doc_path):
+        doc_path = os.path.join(session_dir, "original.docx")
+
+    if not os.path.exists(doc_path):
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    doc = Document(doc_path)
+    paragraphs = []
+    for idx, p in enumerate(doc.paragraphs):
+        text = p.text.strip()
+        if text:
+            is_heading = bool(p.style and p.style.name and p.style.name.startswith("Heading"))
+            paragraphs.append({
+                "id": idx,
+                "text": text,
+                "is_heading": is_heading,
+                "style": p.style.name if p.style else "Normal"
+            })
+
+    return {"status": "success", "paragraphs": paragraphs}
+
+
+class DocumentRewriteRequest(BaseModel):
+    mode: str  # "executive", "simplify", "shorten", "grammar"
+
+
+@app.post("/documents/{session_id}/rewrite-document")
+async def rewrite_whole_document_endpoint(session_id: str, req: DocumentRewriteRequest, x_api_key: Optional[str] = Header(None)):
+    """Rewrites body paragraphs across the ENTIRE document according to selected tone using Groq API."""
+    import groq
+    from docx import Document
+    from backend.rag.config import rag_settings
+
+    session_dir = SessionManager.get_session_dir(session_id)
+    doc_path = os.path.join(session_dir, "formatted.docx")
+    if not os.path.exists(doc_path):
+        doc_path = os.path.join(session_dir, "original.docx")
+
+    if not os.path.exists(doc_path):
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    doc = Document(doc_path)
+    api_key = x_api_key or rag_settings.GROQ_API_KEY
+    client = groq.Groq(api_key=api_key)
+
+    prompts = {
+        "executive": "Rewrite the following text into a formal, highly polished executive business tone. Return ONLY the rewritten text without preambles:",
+        "simplify": "Simplify the following text so it is very easy to understand for general readers. Return ONLY the rewritten text without preambles:",
+        "shorten": "Shorten the following text while preserving all key facts. Return ONLY the concise rewritten text without preambles:",
+        "grammar": "Fix all grammar, punctuation, and active voice issues in the following text. Return ONLY the corrected text without preambles:"
+    }
+    system_prompt = prompts.get(req.mode, prompts["executive"])
+
+    rewritten_count = 0
+    for p in doc.paragraphs:
+        text = p.text.strip()
+        if not text or (p.style and p.style.name and p.style.name.startswith("Heading")):
+            continue
+        if len(text.split()) < 3:
+            continue
+
+        try:
+            chat_completion = client.chat.completions.create(
+                messages=[{"role": "user", "content": f"{system_prompt}\n\nText: {text}"}],
+                model="llama-3.1-8b-instant",
+                temperature=0.3,
+                max_tokens=500,
+            )
+            new_text = chat_completion.choices[0].message.content.strip()
+            if new_text:
+                p.text = new_text
+                rewritten_count += 1
+        except Exception:
+            continue
+
+    formatted_path = os.path.join(session_dir, "formatted.docx")
+    doc.save(formatted_path)
+
+    # Re-render previews in session_dir with formatted_page prefix
+    from backend.exporter.converter import convert_docx_to_pdf
+    from backend.preview.render import render_document_preview
+    pdf_path = os.path.join(session_dir, "formatted.pdf")
+    convert_docx_to_pdf(formatted_path, pdf_path)
+    render_document_preview(formatted_path, session_dir, prefix="formatted_page", force_rerender=True)
+
+    return {"status": "success", "rewritten_count": rewritten_count, "message": f"Successfully rewritten {rewritten_count} paragraphs"}
+
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)

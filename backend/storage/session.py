@@ -1,0 +1,39 @@
+import os
+import uuid
+import shutil
+import aiofiles
+from fastapi import UploadFile
+
+BASE_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "sessions")
+
+class SessionManager:
+    @staticmethod
+    def create_session() -> str:
+        session_id = str(uuid.uuid4())
+        session_dir = os.path.join(BASE_DIR, session_id)
+        os.makedirs(session_dir, exist_ok=True)
+        return session_id
+        
+    @staticmethod
+    def get_session_dir(session_id: str) -> str:
+        return os.path.join(BASE_DIR, session_id)
+        
+    @staticmethod
+    async def save_upload(session_id: str, file: UploadFile) -> str:
+        session_dir = SessionManager.get_session_dir(session_id)
+        file_path = os.path.join(session_dir, "original.docx")
+        
+        async with aiofiles.open(file_path, 'wb') as out_file:
+            content = await file.read()
+            await out_file.write(content)
+            
+        return file_path
+        
+    @staticmethod
+    def cleanup_session(session_id: str):
+        session_dir = SessionManager.get_session_dir(session_id)
+        if os.path.exists(session_dir):
+            shutil.rmtree(session_dir)
+
+# Ensure base dir exists
+os.makedirs(BASE_DIR, exist_ok=True)

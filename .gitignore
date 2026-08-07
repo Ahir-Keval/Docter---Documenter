@@ -1,0 +1,60 @@
+# ════════════════════════════════════════════════════════════
+# Docter — AI Document Formatter  |  .gitignore
+# ════════════════════════════════════════════════════════════
+
+# ── Environment & Secrets ──────────────────────────────────
+.env
+*.env.local
+*.env.production
+*.env.staging
+
+# ── Python ────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+.eggs/
+.Python
+venv/
+env/
+ENV/
+.venv/
+pip-log.txt
+pip-delete-this-directory.txt
+
+# ── Session / Upload Data ─────────────────────────────────
+backend/sessions/
+backend/uploads/
+
+# ── Database ──────────────────────────────────────────────
+*.sqlite
+*.sqlite3
+*.db
+*.docx.tmp
+
+# ── Node / Frontend ───────────────────────────────────────
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+frontend/build/
+
+# ── System ────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.idea/
+.vscode/
+*.log
+
+# ── LibreOffice / PDF temp ────────────────────────────────
+*.lock
+~$*
+nohup.out
+
+# ── Sample output files ───────────────────────────────────
+Messy_pixel_perfect_output.*

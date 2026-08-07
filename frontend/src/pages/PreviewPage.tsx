@@ -1,0 +1,799 @@
+import React, { useEffect, useState, useRef } from 'react';
+import { useNavigate, Navigate } from 'react-router-dom';
+import { useAppStore } from '../store/session';
+import { apiClient } from '../api/client';
+import { Download, ChevronLeft, ChevronRight, FileBarChart2, Maximize2, X, Columns, Sparkles, FileText, Palette, Check, RefreshCw, MessageSquare, Layout, ChevronDown } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { ChatDrawer } from '../components/ChatDrawer';
+
+type ViewMode = 'split' | 'formatted' | 'original';
+
+const STANDARD_DOC_COLORS = [
+  { name: 'Classic Charcoal / Black', hex: '111827', bg: '#111827' },
+  { name: 'Executive Navy', hex: '1E3A8A', bg: '#1E3A8A' },
+  { name: 'Steel Blue', hex: '0284C7', bg: '#0284C7' },
+  { name: 'Forest Green', hex: '065F46', bg: '#065F46' },
+  { name: 'Burgundy Wine', hex: '881337', bg: '#881337' },
+  { name: 'Deep Slate', hex: '334155', bg: '#334155' },
+];
+
+const PreviewPage: React.FC = () => {
+  const navigate = useNavigate();
+  const { sessionId, filename } = useAppStore();
+  const [page, setPage] = useState(1);
+  const [viewMode, setViewMode] = useState<ViewMode>('split');
+  
+  const [formattedSrc, setFormattedSrc] = useState<string | null>(null);
+  const [originalSrc, setOriginalSrc] = useState<string | null>(null);
+  const [loadingFormatted, setLoadingFormatted] = useState(true);
+  const [loadingOriginal, setLoadingOriginal] = useState(true);
+  const [errorFormatted, setErrorFormatted] = useState<string | null>(null);
+  const [errorOriginal, setErrorOriginal] = useState<string | null>(null);
+  
+  const [formattedTotalPages, setFormattedTotalPages] = useState(1);
+  const [originalTotalPages, setOriginalTotalPages] = useState(1);
+  const [maxPages, setMaxPages] = useState(1);
+
+  // Full Page Lightbox Modal State
+  const [modalImage, setModalImage] = useState<{ src: string; title: string } | null>(null);
+
+  // Live Customizer Drawer State
+  const [showCustomizer, setShowCustomizer] = useState(false);
+  const [customizing, setCustomizing] = useState(false);
+  const [isChatOpen, setIsChatOpen] = useState(false);
+  const [isDownloadOpen, setIsDownloadOpen] = useState(false);
+
+  // Option 1: AI Tone & Clarity Rewriter State
+  const [showRewriterModal, setShowRewriterModal] = useState(false);
+  const [rewriteText, setRewriteText] = useState('');
+  const [rewriteMode, setRewriteMode] = useState<'executive' | 'simplify' | 'shorten' | 'grammar'>('executive');
+  const [rewrittenResult, setRewrittenResult] = useState('');
+  const [isRewriting, setIsRewriting] = useState(false);
+  const [docParagraphs, setDocParagraphs] = useState<Array<{ id: number; text: string; is_heading: boolean; style: string }>>([]);
+
+  useEffect(() => {
+    if (!sessionId) return;
+    apiClient.getDocumentParagraphs(sessionId).then(res => {
+      if (res.paragraphs) setDocParagraphs(res.paragraphs);
+    }).catch(() => {});
+  }, [sessionId]);
+
+  // Option 4: Page Break & Layout Inspector State
+  const [showLayoutModal, setShowLayoutModal] = useState(false);
+  const [layoutData, setLayoutData] = useState<{ total_paragraphs: number; heading_count: number; headings_without_keep_with_next: number; orphan_line_risks: number; estimated_pages: number } | null>(null);
+  const [inspectingLayout, setInspectingLayout] = useState(false);
+  const [fixingLayout, setFixingLayout] = useState(false);
+
+  const handleWholeDocumentRewrite = async () => {
+    if (!sessionId) return;
+    setIsRewriting(true);
+    try {
+      const res = await apiClient.rewriteWholeDocument(sessionId, rewriteMode);
+      fetchFormatted();
+      setShowRewriterModal(false);
+      alert(`Success! ${res.message}`);
+    } catch (err: any) {
+      alert('Failed to rewrite document: ' + err.message);
+    } finally {
+      setIsRewriting(false);
+    }
+  };
+
+  const handleOpenLayoutInspector = async () => {
+    if (!sessionId) return;
+    setShowLayoutModal(true);
+    setInspectingLayout(true);
+    try {
+      const data = await apiClient.inspectLayout(sessionId);
+      setLayoutData(data);
+    } catch (err: any) {
+      alert('Failed to inspect layout: ' + err.message);
+    } finally {
+      setInspectingLayout(false);
+    }
+  };
+
+  const handleFixLayoutBreaks = async () => {
+    if (!sessionId) return;
+    setFixingLayout(true);
+    try {
+      await apiClient.fixLayoutBreaks(sessionId);
+      fetchFormatted();
+      const updatedData = await apiClient.inspectLayout(sessionId);
+      setLayoutData(updatedData);
+      alert('Fixed all heading page breaks & widow controls successfully!');
+    } catch (err: any) {
+      alert('Failed to fix layout breaks: ' + err.message);
+    } finally {
+      setFixingLayout(false);
+    }
+  };
+
+  // Style Controls
+  const [fontFamily, setFontFamily] = useState('Calibri');
+  const [bodyFontSizePt, setBodyFontSizePt] = useState(11.0);
+  const [h1SizePt, setH1SizePt] = useState(16.0);
+  const [h2SizePt, setH2SizePt] = useState(13.0);
+  const [lineSpacing, setLineSpacing] = useState(1.15);
+  const [marginInches, setMarginInches] = useState(1.0);
+  const [accentColor, setAccentColor] = useState('1E3A8A');
+  const [autoNumberHeadings, setAutoNumberHeadings] = useState(false);
+  const [addToc, setAddToc] = useState(false);
+
+  const isInitialRender = useRef(true);
+
+  // Fetch formatted preview (clamped to available pages)
+  const fetchFormatted = async () => {
+    if (!sessionId) return;
+    setLoadingFormatted(true);
+    setErrorFormatted(null);
+    try {
+      const targetPage = Math.min(page, formattedTotalPages);
+      const res = await apiClient.getPreview(sessionId, targetPage, 'formatted');
+      setFormattedSrc(`data:image/png;base64,${res.image_data}`);
+      if (res.formatted_total_pages) setFormattedTotalPages(res.formatted_total_pages);
+      if (res.original_total_pages) setOriginalTotalPages(res.original_total_pages);
+      if (res.max_total_pages) setMaxPages(res.max_total_pages);
+    } catch (err: any) {
+      setErrorFormatted(err.message || 'Failed to load formatted preview');
+    } finally {
+      setLoadingFormatted(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchFormatted();
+  }, [sessionId, page, formattedTotalPages]);
+
+  // Fetch original preview
+  useEffect(() => {
+    if (!sessionId) return;
+    if (viewMode === 'formatted') return;
+
+    let isMounted = true;
+    const fetchOriginal = async () => {
+      setLoadingOriginal(true);
+      setErrorOriginal(null);
+      try {
+        const targetPage = Math.min(page, originalTotalPages);
+        const res = await apiClient.getPreview(sessionId, targetPage, 'original');
+        if (isMounted) {
+          setOriginalSrc(`data:image/png;base64,${res.image_data}`);
+          if (res.formatted_total_pages) setFormattedTotalPages(res.formatted_total_pages);
+          if (res.original_total_pages) setOriginalTotalPages(res.original_total_pages);
+          if (res.max_total_pages) setMaxPages(res.max_total_pages);
+        }
+      } catch (err: any) {
+        if (isMounted) {
+          setErrorOriginal(err.message || 'Failed to load original preview');
+        }
+      } finally {
+        if (isMounted) setLoadingOriginal(false);
+      }
+    };
+
+    fetchOriginal();
+    return () => { isMounted = false; };
+  }, [sessionId, page, viewMode, originalTotalPages]);
+
+  // REACTIVE AUTOMATIC STYLING: Automatically re-formats document live upon selection change
+  useEffect(() => {
+    if (!sessionId) return;
+    if (isInitialRender.current) {
+      isInitialRender.current = false;
+      return;
+    }
+
+    let isMounted = true;
+    const autoApply = async () => {
+      setCustomizing(true);
+      try {
+        await apiClient.customizeStyle(sessionId, {
+          font_family: fontFamily,
+          body_font_size_pt: bodyFontSizePt,
+          h1_size_pt: h1SizePt,
+          h2_size_pt: h2SizePt,
+          line_spacing: lineSpacing,
+          margin_inches: marginInches,
+          accent_color: accentColor,
+          auto_number_headings: autoNumberHeadings,
+          add_toc: addToc
+        });
+        if (isMounted) {
+          await fetchFormatted();
+        }
+      } catch (err: any) {
+        console.error('Failed reactive customizer update:', err);
+      } finally {
+        if (isMounted) setCustomizing(false);
+      }
+    };
+
+    const timer = setTimeout(autoApply, 150);
+    return () => {
+      isMounted = false;
+      clearTimeout(timer);
+    };
+  }, [fontFamily, bodyFontSizePt, h1SizePt, h2SizePt, lineSpacing, marginInches, accentColor, autoNumberHeadings, addToc, sessionId]);
+
+  if (!sessionId) return <Navigate to="/" replace />;
+
+  const handleDownload = () => {
+    window.location.href = apiClient.getDownloadUrl(sessionId);
+  };
+
+  const handleDownloadPdf = () => {
+    window.location.href = apiClient.getPdfDownloadUrl(sessionId);
+  };
+
+  const displayedFormattedPage = Math.min(page, formattedTotalPages);
+  const displayedOriginalPage = Math.min(page, originalTotalPages);
+
+  return (
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ display: 'flex', height: 'calc(100vh - 64px)', gap: 0, overflow: 'hidden', backgroundColor: 'var(--bg-main)' }}>
+
+      {/* ═══════════════════════════════════════ LEFT SIDEBAR ═══════════════════════════════════════ */}
+      <div style={{
+        width: '270px',
+        minWidth: '270px',
+        height: '100%',
+        backgroundColor: 'var(--bg-panel)',
+        borderRight: '1px solid var(--border)',
+        display: 'flex',
+        flexDirection: 'column',
+        overflowY: 'auto',
+        overflowX: 'hidden',
+        boxShadow: '2px 0 12px rgba(0,0,0,0.04)'
+      }}>
+
+        {/* Sidebar Header */}
+        <div style={{ padding: '1.25rem 1.25rem 1rem', borderBottom: '1px solid var(--border)' }}>
+          <h1 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800, color: 'var(--primary)', letterSpacing: '-0.02em' }}>
+            Formatting Preview
+          </h1>
+          <p style={{ margin: '0.3rem 0 0', fontSize: '0.78rem', color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {filename}
+          </p>
+        </div>
+
+        {/* ─── AI Tools Section ─── */}
+        <div style={{ padding: '1rem 1rem 0.5rem' }}>
+          <div style={{ fontSize: '0.7rem', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.6rem' }}>
+            AI Tools
+          </div>
+
+          <button
+            onClick={() => setIsChatOpen(true)}
+            style={{
+              display: 'flex', alignItems: 'center', gap: '0.6rem', width: '100%',
+              padding: '0.65rem 0.85rem', borderRadius: '8px', border: '1px solid var(--border)',
+              backgroundColor: 'white', color: 'var(--accent)', fontWeight: 600, fontSize: '0.85rem',
+              cursor: 'pointer', transition: 'all 0.15s ease', marginBottom: '0.45rem',
+              boxShadow: 'var(--shadow-sm)', textAlign: 'left'
+            }}
+            onMouseEnter={(e) => { e.currentTarget.style.borderColor = 'var(--accent)'; e.currentTarget.style.backgroundColor = '#EFF6FF'; }}
+            onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'var(--border)'; e.currentTarget.style.backgroundColor = 'white'; }}
+          >
+            <MessageSquare size={16} color="var(--accent)" />
+            <span>Ask Docter AI</span>
+          </button>
+
+          <button
+            onClick={() => setShowRewriterModal(true)}
+            style={{
+              display: 'flex', alignItems: 'center', gap: '0.6rem', width: '100%',
+              padding: '0.65rem 0.85rem', borderRadius: '8px', border: '1px solid var(--border)',
+              backgroundColor: 'white', color: '#7C3AED', fontWeight: 600, fontSize: '0.85rem',
+              cursor: 'pointer', transition: 'all 0.15s ease', marginBottom: '0.45rem',
+              boxShadow: 'var(--shadow-sm)', textAlign: 'left'
+            }}
+            onMouseEnter={(e) => { e.currentTarget.style.borderColor = '#7C3AED'; e.currentTarget.style.backgroundColor = '#F5F3FF'; }}
+            onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'var(--border)'; e.currentTarget.style.backgroundColor = 'white'; }}
+          >
+            <Sparkles size={16} color="#7C3AED" />
+            <span>AI Rewriter</span>
+          </button>
+
+          <button
+            onClick={handleOpenLayoutInspector}
+            style={{
+              display: 'flex', alignItems: 'center', gap: '0.6rem', width: '100%',
+              padding: '0.65rem 0.85rem', borderRadius: '8px', border: '1px solid var(--border)',
+              backgroundColor: 'white', color: '#059669', fontWeight: 600, fontSize: '0.85rem',
+              cursor: 'pointer', transition: 'all 0.15s ease', marginBottom: '0.45rem',
+              boxShadow: 'var(--shadow-sm)', textAlign: 'left'
+            }}
+            onMouseEnter={(e) => { e.currentTarget.style.borderColor = '#059669'; e.currentTarget.style.backgroundColor = '#ECFDF5'; }}
+            onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'var(--border)'; e.currentTarget.style.backgroundColor = 'white'; }}
+          >
+            <Layout size={16} color="#059669" />
+            <span>Page Break Inspector</span>
+          </button>
+        </div>
+
+        {/* ─── Style & Report Section ─── */}
+        <div style={{ padding: '0.5rem 1rem 0.5rem' }}>
+          <div style={{ fontSize: '0.7rem', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.6rem', marginTop: '0.4rem' }}>
+            Style & Report
+          </div>
+
+          <button
+            onClick={() => setShowCustomizer(!showCustomizer)}
+            style={{
+              display: 'flex', alignItems: 'center', gap: '0.6rem', width: '100%',
+              padding: '0.65rem 0.85rem', borderRadius: '8px',
+              border: showCustomizer ? '1px solid #D97706' : '1px solid var(--border)',
+              backgroundColor: showCustomizer ? '#FEF3C7' : 'white',
+              color: '#B45309', fontWeight: 600, fontSize: '0.85rem',
+              cursor: 'pointer', transition: 'all 0.15s ease', marginBottom: '0.45rem',
+              boxShadow: 'var(--shadow-sm)', textAlign: 'left'
+            }}
+          >
+            <Palette size={16} color="#D97706" />
+            <span>Customize Style & Fonts</span>
+            <ChevronDown size={13} style={{ marginLeft: 'auto', transform: showCustomizer ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s ease' }} />
+          </button>
+
+          {/* Inline Customizer Panel (expands below button) */}
+          <AnimatePresence>
+            {showCustomizer && (
+              <motion.div
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: 'auto', opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                style={{ overflow: 'hidden', marginBottom: '0.45rem' }}
+              >
+                <div style={{ backgroundColor: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: '8px', padding: '0.9rem 0.85rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+
+                  {customizing && (
+                    <div style={{ fontSize: '0.75rem', color: 'var(--accent)', display: 'flex', alignItems: 'center', gap: '0.3rem', fontWeight: 600 }}>
+                      <RefreshCw size={12} className="spin" /> Updating preview live...
+                    </div>
+                  )}
+
+                  {/* Font Family */}
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#92400E', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.3rem' }}>🔤 Font Family</label>
+                    <select value={fontFamily} onChange={(e) => setFontFamily(e.target.value)}
+                      style={{ width: '100%', padding: '0.45rem 0.6rem', borderRadius: '6px', border: '1px solid #FDE68A', backgroundColor: 'white', fontSize: '0.82rem', fontWeight: 600, color: 'var(--primary)', cursor: 'pointer', outline: 'none' }}>
+                      <option value="Calibri">Calibri (Corporate)</option>
+                      <option value="Times New Roman">Times New Roman (Academic)</option>
+                      <option value="Inter">Inter (Modern)</option>
+                      <option value="Arial">Arial (Sans)</option>
+                      <option value="Georgia">Georgia (Serif)</option>
+                      <option value="Garamond">Garamond (Editorial)</option>
+                    </select>
+                  </div>
+
+                  {/* Body Font Size */}
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#92400E', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.3rem' }}>🔠 Body Text Size</label>
+                    <select value={bodyFontSizePt} onChange={(e) => setBodyFontSizePt(parseFloat(e.target.value))}
+                      style={{ width: '100%', padding: '0.45rem 0.6rem', borderRadius: '6px', border: '1px solid #FDE68A', backgroundColor: 'white', fontSize: '0.82rem', fontWeight: 600, color: 'var(--primary)', cursor: 'pointer', outline: 'none' }}>
+                      <option value={10.0}>10 pt (Compact)</option>
+                      <option value={11.0}>11 pt (Standard)</option>
+                      <option value={12.0}>12 pt (Academic)</option>
+                      <option value={14.0}>14 pt (Large Print)</option>
+                    </select>
+                  </div>
+
+                  {/* Heading Scale */}
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#92400E', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.3rem' }}>🏷️ Heading Scale</label>
+                    <select value={`${h1SizePt}-${h2SizePt}`}
+                      onChange={(e) => { const [h1, h2] = e.target.value.split('-').map(Number); setH1SizePt(h1); setH2SizePt(h2); }}
+                      style={{ width: '100%', padding: '0.45rem 0.6rem', borderRadius: '6px', border: '1px solid #FDE68A', backgroundColor: 'white', fontSize: '0.82rem', fontWeight: 600, color: 'var(--primary)', cursor: 'pointer', outline: 'none' }}>
+                      <option value="16-13">Standard (H1: 16pt)</option>
+                      <option value="18-14">Executive (H1: 18pt)</option>
+                      <option value="20-15">Impact (H1: 20pt)</option>
+                      <option value="14-12">Compact (H1: 14pt)</option>
+                    </select>
+                  </div>
+
+                  {/* Line Spacing */}
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#92400E', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.3rem' }}>📏 Line Spacing</label>
+                    <select value={lineSpacing} onChange={(e) => setLineSpacing(parseFloat(e.target.value))}
+                      style={{ width: '100%', padding: '0.45rem 0.6rem', borderRadius: '6px', border: '1px solid #FDE68A', backgroundColor: 'white', fontSize: '0.82rem', fontWeight: 600, color: 'var(--primary)', cursor: 'pointer', outline: 'none' }}>
+                      <option value={1.0}>1.0x Single</option>
+                      <option value={1.15}>1.15x Compact</option>
+                      <option value={1.5}>1.5x Standard</option>
+                      <option value={2.0}>2.0x Double</option>
+                    </select>
+                  </div>
+
+                  {/* Page Margins */}
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#92400E', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.3rem' }}>📐 Page Margins</label>
+                    <select value={marginInches} onChange={(e) => setMarginInches(parseFloat(e.target.value))}
+                      style={{ width: '100%', padding: '0.45rem 0.6rem', borderRadius: '6px', border: '1px solid #FDE68A', backgroundColor: 'white', fontSize: '0.82rem', fontWeight: 600, color: 'var(--primary)', cursor: 'pointer', outline: 'none' }}>
+                      <option value={1.0}>1.0 in — Standard</option>
+                      <option value={0.75}>0.75 in — Narrow</option>
+                      <option value={1.25}>1.25 in — Wide</option>
+                    </select>
+                  </div>
+
+                  {/* Accent Color */}
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#92400E', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.4rem' }}>🎨 Heading Color</label>
+                    <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                      {STANDARD_DOC_COLORS.map((swatch) => {
+                        const isSelected = accentColor.toUpperCase() === swatch.hex.toUpperCase();
+                        return (
+                          <button
+                            key={swatch.hex}
+                            onClick={() => setAccentColor(swatch.hex)}
+                            title={swatch.name}
+                            style={{
+                              width: '24px', height: '24px', borderRadius: '50%',
+                              backgroundColor: swatch.bg,
+                              border: isSelected ? '2.5px solid white' : '1px solid rgba(0,0,0,0.15)',
+                              cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                              transition: 'transform 0.15s ease', outline: isSelected ? '2px solid #92400E' : 'none',
+                              transform: isSelected ? 'scale(1.15)' : 'scale(1)'
+                            }}
+                          >
+                            {isSelected && <Check size={12} color="white" />}
+                          </button>
+                        );
+                      })}
+                      <label title="Pick Custom Color" style={{ position: 'relative', width: '24px', height: '24px', borderRadius: '50%', background: 'conic-gradient(red, yellow, green, cyan, blue, magenta, red)', border: '1px solid rgba(0,0,0,0.25)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                        <input type="color" value={`#${accentColor}`} onChange={(e) => setAccentColor(e.target.value.replace('#', ''))} style={{ opacity: 0, width: '100%', height: '100%', cursor: 'pointer', position: 'absolute', top: 0, left: 0 }} />
+                      </label>
+                    </div>
+                  </div>
+
+                  {/* Toggles */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', paddingTop: '0.25rem', borderTop: '1px solid #FDE68A' }}>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer', color: '#92400E' }}>
+                      <input type="checkbox" checked={autoNumberHeadings} onChange={(e) => setAutoNumberHeadings(e.target.checked)} /> Auto-number Headings
+                    </label>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer', color: '#92400E' }}>
+                      <input type="checkbox" checked={addToc} onChange={(e) => setAddToc(e.target.checked)} /> Include Table of Contents
+                    </label>
+                  </div>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          <button
+            onClick={() => navigate('/report')}
+            style={{
+              display: 'flex', alignItems: 'center', gap: '0.6rem', width: '100%',
+              padding: '0.65rem 0.85rem', borderRadius: '8px', border: '1px solid var(--border)',
+              backgroundColor: 'white', color: '#2563EB', fontWeight: 600, fontSize: '0.85rem',
+              cursor: 'pointer', transition: 'all 0.15s ease', marginBottom: '0.45rem',
+              boxShadow: 'var(--shadow-sm)', textAlign: 'left'
+            }}
+            onMouseEnter={(e) => { e.currentTarget.style.borderColor = '#2563EB'; e.currentTarget.style.backgroundColor = '#EFF6FF'; }}
+            onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'var(--border)'; e.currentTarget.style.backgroundColor = 'white'; }}
+          >
+            <FileBarChart2 size={16} color="#2563EB" />
+            <span>Summary Report</span>
+          </button>
+        </div>
+
+        {/* ─── View Switcher Section ─── */}
+        <div style={{ padding: '0.5rem 1rem 0.5rem' }}>
+          <div style={{ fontSize: '0.7rem', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.6rem', marginTop: '0.4rem' }}>
+            View Mode
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', backgroundColor: 'var(--bg-main)', padding: '4px', borderRadius: '10px', border: '1px solid var(--border)' }}>
+            {([
+              { mode: 'split' as ViewMode, icon: <Columns size={15} />, label: 'Side-by-Side Split', color: 'var(--accent)' },
+              { mode: 'formatted' as ViewMode, icon: <Sparkles size={15} />, label: 'Formatted (After)', color: '#059669' },
+              { mode: 'original' as ViewMode, icon: <FileText size={15} />, label: 'Original (Before)', color: '#D97706' },
+            ]).map(({ mode, icon, label, color }) => (
+              <button key={mode} onClick={() => setViewMode(mode)} style={{
+                display: 'flex', alignItems: 'center', gap: '0.5rem',
+                padding: '0.5rem 0.75rem', borderRadius: '7px', border: 'none',
+                cursor: 'pointer', fontSize: '0.83rem', fontWeight: 600, textAlign: 'left',
+                backgroundColor: viewMode === mode ? 'white' : 'transparent',
+                color: viewMode === mode ? color : 'var(--text-muted)',
+                boxShadow: viewMode === mode ? 'var(--shadow-sm)' : 'none',
+                transition: 'all 0.15s ease'
+              }}>
+                {icon} {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* ─── Pagination Section ─── */}
+        <div style={{ padding: '0.5rem 1rem 1rem' }}>
+          <div style={{ fontSize: '0.7rem', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.6rem', marginTop: '0.4rem' }}>
+            Navigation
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', backgroundColor: 'var(--bg-main)', padding: '0.5rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border)' }}>
+            <button
+              onClick={() => setPage(p => p - 1)} disabled={page <= 1}
+              style={{ background: 'none', border: 'none', cursor: page <= 1 ? 'not-allowed' : 'pointer', color: page <= 1 ? 'var(--text-muted)' : 'var(--primary)', padding: '0.2rem', display: 'flex', borderRadius: '4px' }}
+            ><ChevronLeft size={18} /></button>
+            <span style={{ fontWeight: 700, fontSize: '0.85rem', color: 'var(--primary)' }}>Page {page} of {maxPages}</span>
+            <button
+              onClick={() => setPage(p => Math.min(maxPages, p + 1))} disabled={page >= maxPages}
+              style={{ background: 'none', border: 'none', cursor: page >= maxPages ? 'not-allowed' : 'pointer', color: page >= maxPages ? 'var(--text-muted)' : 'var(--primary)', padding: '0.2rem', display: 'flex', borderRadius: '4px' }}
+            ><ChevronRight size={18} /></button>
+          </div>
+        </div>
+
+        {/* ─── Download Section (sticky bottom) ─── */}
+        <div style={{ marginTop: 'auto', padding: '0.75rem 1rem 1.25rem', borderTop: '1px solid var(--border)' }}>
+          <div style={{ position: 'relative' }}>
+            <button
+              onClick={() => setIsDownloadOpen(!isDownloadOpen)}
+              style={{
+                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', width: '100%',
+                padding: '0.7rem 1rem', borderRadius: '8px', border: '1px solid var(--accent)',
+                background: 'linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%)',
+                color: 'white', fontWeight: 700, fontSize: '0.88rem',
+                cursor: 'pointer', transition: 'all 0.15s ease',
+                boxShadow: '0 3px 12px rgba(59, 130, 246, 0.35)'
+              }}
+            >
+              <Download size={16} /> Download Document <ChevronDown size={13} style={{ transform: isDownloadOpen ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s ease' }} />
+            </button>
+
+            {isDownloadOpen && (
+              <div
+                style={{
+                  position: 'absolute', bottom: '115%', left: 0, right: 0,
+                  backgroundColor: 'white', borderRadius: '8px', border: '1px solid var(--border)',
+                  boxShadow: 'var(--shadow-lg)', zIndex: 300, padding: '0.4rem',
+                  display: 'flex', flexDirection: 'column', gap: '0.2rem'
+                }}
+                onMouseLeave={() => setIsDownloadOpen(false)}
+              >
+                <button
+                  onClick={() => { handleDownload(); setIsDownloadOpen(false); }}
+                  style={{
+                    display: 'flex', alignItems: 'center', gap: '0.55rem', width: '100%',
+                    padding: '0.65rem 0.8rem', borderRadius: '6px', border: 'none',
+                    backgroundColor: 'transparent', color: 'var(--primary)', fontSize: '0.85rem',
+                    fontWeight: 600, cursor: 'pointer', textAlign: 'left', transition: 'all 0.15s ease'
+                  }}
+                  onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--bg-panel)'}
+                  onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                >
+                  <FileText size={16} color="var(--accent)" /> Download Word (.docx)
+                </button>
+                <button
+                  onClick={() => { handleDownloadPdf(); setIsDownloadOpen(false); }}
+                  style={{
+                    display: 'flex', alignItems: 'center', gap: '0.55rem', width: '100%',
+                    padding: '0.65rem 0.8rem', borderRadius: '6px', border: 'none',
+                    backgroundColor: 'transparent', color: '#DC2626', fontSize: '0.85rem',
+                    fontWeight: 600, cursor: 'pointer', textAlign: 'left', transition: 'all 0.15s ease'
+                  }}
+                  onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#FEE2E2'}
+                  onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                >
+                  <Download size={16} color="#DC2626" /> Download PDF (.pdf)
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+
+      </div>
+
+      {/* ═══════════════════════════════════════ MAIN PREVIEW AREA ═══════════════════════════════════════ */}
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+
+        {/* Preview cards container */}
+        <div style={{
+          flex: 1,
+          backgroundColor: '#F1F5F9',
+          padding: '1.5rem',
+          overflowY: 'auto',
+          display: 'flex',
+          gap: '1.5rem',
+          justifyContent: 'center',
+          alignItems: 'flex-start'
+        }}>
+
+          {/* Left Panel: Original Draft (Before) */}
+          {(viewMode === 'split' || viewMode === 'original') && (
+            <div style={{ flex: 1, maxWidth: viewMode === 'split' ? '580px' : '800px', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+              <div style={{ width: '100%', marginBottom: '0.75rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: '0.82rem', fontWeight: 700, padding: '0.25rem 0.7rem', borderRadius: '20px', backgroundColor: '#FEF3C7', color: '#B45309', border: '1px solid #F59E0B' }}>
+                  📜 Original Draft (Page {displayedOriginalPage} of {originalTotalPages})
+                </span>
+                {originalSrc && (
+                  <button
+                    onClick={() => setModalImage({ src: originalSrc, title: `Original Draft (Page ${displayedOriginalPage})` })}
+                    style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', fontSize: '0.78rem', fontWeight: 600 }}
+                  >
+                    <Maximize2 size={13} /> Full Page
+                  </button>
+                )}
+              </div>
+              <div
+                onClick={() => originalSrc && setModalImage({ src: originalSrc, title: `Original Draft (Page ${displayedOriginalPage})` })}
+                style={{
+                  position: 'relative', width: '100%', backgroundColor: 'white',
+                  boxShadow: '0 4px 24px rgba(0,0,0,0.1)', borderRadius: '6px', overflow: 'hidden', minHeight: '600px',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer'
+                }}
+              >
+                {loadingOriginal && <div style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>Rendering original draft...</div>}
+                {errorOriginal && <div style={{ color: 'var(--error)' }}>{errorOriginal}</div>}
+                {!loadingOriginal && !errorOriginal && originalSrc && (
+                  <img src={originalSrc} alt={`Original Page ${displayedOriginalPage}`} style={{ width: '100%', height: 'auto', display: 'block' }} />
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Right Panel: Formatted Result (After) */}
+          {(viewMode === 'split' || viewMode === 'formatted') && (
+            <div style={{ flex: 1, maxWidth: viewMode === 'split' ? '580px' : '800px', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+              <div style={{ width: '100%', marginBottom: '0.75rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: '0.82rem', fontWeight: 700, padding: '0.25rem 0.7rem', borderRadius: '20px', backgroundColor: '#D1FAE5', color: '#047857', border: '1px solid #10B981' }}>
+                  ✨ Formatted Result (Page {displayedFormattedPage} of {formattedTotalPages})
+                </span>
+                {formattedSrc && (
+                  <button
+                    onClick={() => setModalImage({ src: formattedSrc, title: `Formatted Result (Page ${displayedFormattedPage})` })}
+                    style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', fontSize: '0.78rem', fontWeight: 600 }}
+                  >
+                    <Maximize2 size={13} /> Full Page
+                  </button>
+                )}
+              </div>
+              <div
+                onClick={() => formattedSrc && setModalImage({ src: formattedSrc, title: `Formatted Result (Page ${displayedFormattedPage})` })}
+                style={{
+                  position: 'relative', width: '100%', backgroundColor: 'white',
+                  boxShadow: '0 4px 24px rgba(0,0,0,0.1)', borderRadius: '6px', overflow: 'hidden', minHeight: '600px',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer'
+                }}
+              >
+                {loadingFormatted && <div style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>Rendering formatted preview...</div>}
+                {errorFormatted && <div style={{ color: 'var(--error)' }}>{errorFormatted}</div>}
+                {!loadingFormatted && !errorFormatted && formattedSrc && (
+                  <img src={formattedSrc} alt={`Formatted Page ${displayedFormattedPage}`} style={{ width: '100%', height: 'auto', display: 'block' }} />
+                )}
+              </div>
+            </div>
+          )}
+
+        </div>
+      </div>
+
+      {/* Full Page High-Res Lightbox Modal */}
+      <AnimatePresence>
+        {modalImage && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setModalImage(null)}
+            style={{
+              position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, zIndex: 9999,
+              backgroundColor: 'rgba(15, 23, 42, 0.92)', backdropFilter: 'blur(8px)',
+              display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '2rem'
+            }}
+          >
+            <div onClick={(e) => e.stopPropagation()} style={{ position: 'absolute', top: '20px', left: '24px', right: '24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: 'white', zIndex: 10000 }}>
+              <h3 style={{ margin: 0, color: 'white', fontSize: '1.1rem', fontWeight: 600 }}>{modalImage.title}</h3>
+              <button onClick={() => setModalImage(null)} style={{ background: 'rgba(255,255,255,0.15)', border: 'none', color: 'white', borderRadius: '50%', padding: '0.5rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <X size={22} />
+              </button>
+            </div>
+            <div onClick={(e) => e.stopPropagation()} style={{ maxHeight: '90vh', maxWidth: '90vw', overflow: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'center', marginTop: '2rem' }}>
+              <img src={modalImage.src} alt={modalImage.title} style={{ maxHeight: '85vh', maxWidth: '85vw', objectFit: 'contain', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.5)', borderRadius: '6px', backgroundColor: 'white' }} />
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Interactive AI Chat Drawer */}
+      <ChatDrawer isOpen={isChatOpen} onClose={() => setIsChatOpen(false)} sessionId={sessionId} filename={filename} />
+
+      {/* WHOLE-DOCUMENT AI REWRITER MODAL */}
+      {showRewriterModal && (
+        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
+          <div className="card" style={{ maxWidth: '540px', width: '100%', padding: '1.75rem', textAlign: 'left' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
+              <h3 style={{ margin: 0, fontSize: '1.15rem', display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#7C3AED' }}>
+                <Sparkles size={20} /> Whole-Document AI Tone Rewriter
+              </h3>
+              <button onClick={() => setShowRewriterModal(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}><X size={20} /></button>
+            </div>
+            <p className="text-muted" style={{ fontSize: '0.9rem', marginBottom: '1.25rem', lineHeight: 1.5 }}>
+              Select a tone transformation to apply across all body paragraphs. Headings and document structure will be preserved.
+            </p>
+            <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.5rem' }}>Select Tone / Transformation:</label>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.65rem', marginBottom: '1.5rem' }}>
+              {([
+                { key: 'executive' as const, emoji: '👔', label: 'Executive & Formal', desc: 'Corporate & professional tone' },
+                { key: 'simplify' as const, emoji: '💡', label: 'Simplify Jargon', desc: 'Clear for general audience' },
+                { key: 'shorten' as const, emoji: '✂️', label: 'Shorten & Concise', desc: 'Trims wordy text preserving facts' },
+                { key: 'grammar' as const, emoji: '✍️', label: 'Fix Active Voice', desc: 'Fixes passive voice & grammar' },
+              ]).map(({ key, emoji, label, desc }) => (
+                <button key={key} onClick={() => setRewriteMode(key)} style={{
+                  padding: '0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)',
+                  fontSize: '0.88rem', fontWeight: 600, cursor: 'pointer', textAlign: 'left',
+                  backgroundColor: rewriteMode === key ? '#F3E8FF' : 'var(--bg-panel)',
+                  color: rewriteMode === key ? '#7C3AED' : 'var(--primary)',
+                  borderColor: rewriteMode === key ? '#8B5CF6' : 'var(--border)',
+                  boxShadow: rewriteMode === key ? '0 0 0 1px #8B5CF6' : 'none'
+                }}>
+                  <div style={{ fontSize: '0.95rem', marginBottom: '0.2rem' }}>{emoji} {label}</div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 400 }}>{desc}</div>
+                </button>
+              ))}
+            </div>
+            <div style={{ padding: '0.85rem 1rem', borderRadius: 'var(--radius-md)', backgroundColor: '#FEF3C7', border: '1px solid #FDE68A', fontSize: '0.85rem', color: '#92400E', marginBottom: '1.25rem', lineHeight: 1.4 }}>
+              <strong>Confirmation:</strong> Are you sure you want to rewrite all body paragraphs into <strong>{rewriteMode.toUpperCase()}</strong> tone? The output preview will update live.
+            </div>
+            <div style={{ display: 'flex', gap: '0.75rem' }}>
+              <button className="btn btn-secondary" onClick={() => setShowRewriterModal(false)} style={{ flex: 1 }}>Cancel</button>
+              <button className="btn btn-primary" disabled={isRewriting} onClick={handleWholeDocumentRewrite} style={{ flex: 1, gap: '0.5rem', backgroundColor: '#7C3AED', borderColor: '#7C3AED' }}>
+                {isRewriting ? <RefreshCw size={16} className="spin" /> : <Sparkles size={16} />}
+                {isRewriting ? 'Rewriting...' : 'Confirm & Apply Rewrite'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* PAGE BREAK & WIDOW INSPECTOR MODAL */}
+      {showLayoutModal && (
+        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
+          <div className="card" style={{ maxWidth: '500px', width: '100%', padding: '1.75rem', textAlign: 'left' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
+              <h3 style={{ margin: 0, fontSize: '1.15rem', display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#059669' }}>
+                <Layout size={20} /> Page Break & Widow Inspector
+              </h3>
+              <button onClick={() => setShowLayoutModal(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}><X size={20} /></button>
+            </div>
+            {inspectingLayout ? (
+              <div style={{ textAlign: 'center', padding: '2rem 0', color: 'var(--text-muted)' }}>
+                <RefreshCw size={24} className="spin" color="var(--accent)" style={{ margin: '0 auto 0.75rem' }} />
+                <p>Analyzing page breaks & paragraph boundaries...</p>
+              </div>
+            ) : layoutData && (
+              <div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.75rem', marginBottom: '1.5rem' }}>
+                  <div style={{ padding: '0.85rem', borderRadius: 'var(--radius-md)', backgroundColor: '#EFF6FF', border: '1px solid #BFDBFE' }}>
+                    <div style={{ fontSize: '0.75rem', color: '#1D4ED8', fontWeight: 700 }}>Total Paragraphs</div>
+                    <div style={{ fontSize: '1.4rem', fontWeight: 800, color: '#1E40AF' }}>{layoutData.total_paragraphs}</div>
+                  </div>
+                  <div style={{ padding: '0.85rem', borderRadius: 'var(--radius-md)', backgroundColor: '#EFF6FF', border: '1px solid #BFDBFE' }}>
+                    <div style={{ fontSize: '0.75rem', color: '#1D4ED8', fontWeight: 700 }}>Heading Count</div>
+                    <div style={{ fontSize: '1.4rem', fontWeight: 800, color: '#1E40AF' }}>{layoutData.heading_count}</div>
+                  </div>
+                  <div style={{ padding: '0.85rem', borderRadius: 'var(--radius-md)', backgroundColor: '#FEF3C7', border: '1px solid #FDE68A' }}>
+                    <div style={{ fontSize: '0.75rem', color: '#92400E', fontWeight: 700 }}>Unprotected Headings</div>
+                    <div style={{ fontSize: '1.4rem', fontWeight: 800, color: '#B45309' }}>{layoutData.headings_without_keep_with_next}</div>
+                  </div>
+                  <div style={{ padding: '0.85rem', borderRadius: 'var(--radius-md)', backgroundColor: '#FEF3C7', border: '1px solid #FDE68A' }}>
+                    <div style={{ fontSize: '0.75rem', color: '#92400E', fontWeight: 700 }}>Orphan Line Risks</div>
+                    <div style={{ fontSize: '1.4rem', fontWeight: 800, color: '#B45309' }}>{layoutData.orphan_line_risks}</div>
+                  </div>
+                </div>
+                <div style={{ fontSize: '0.88rem', color: 'var(--text-muted)', marginBottom: '1.5rem', lineHeight: 1.5 }}>
+                  Unprotected headings sit at risk of splitting across page boundaries. Click below to automatically enforce <code>keep_with_next</code> and <code>widow_control</code>.
+                </div>
+                <div style={{ display: 'flex', gap: '0.75rem' }}>
+                  <button className="btn btn-secondary" onClick={() => setShowLayoutModal(false)} style={{ flex: 1 }}>Close</button>
+                  <button className="btn btn-primary" disabled={fixingLayout} onClick={handleFixLayoutBreaks} style={{ flex: 1, gap: '0.4rem', backgroundColor: '#059669', borderColor: '#059669' }}>
+                    {fixingLayout ? <RefreshCw size={16} className="spin" /> : <Sparkles size={16} />}
+                    {fixingLayout ? 'Fixing Layout...' : 'Fix Page Breaks'}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+    </motion.div>
+  );
+};
+
+export default PreviewPage;
+
