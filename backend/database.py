@@ -4,7 +4,12 @@ from datetime import datetime, timedelta
 from typing import List, Dict, Any, Optional
 from backend.supabase_client import get_supabase_client
 
-DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "app.sqlite")
+# On Vercel serverless, use /tmp directory which is writable
+db_dir = os.path.dirname(os.path.abspath(__file__))
+if os.getenv("VERCEL") or not os.access(db_dir, os.W_OK):
+    DB_PATH = "/tmp/app.sqlite"
+else:
+    DB_PATH = os.path.join(db_dir, "app.sqlite")
 
 def get_db_connection():
     conn = sqlite3.connect(DB_PATH)
@@ -278,5 +283,8 @@ def clear_chat_history(session_id: str):
     conn.commit()
     conn.close()
 
-# Initialize database on module load
-init_db()
+# Initialize database on module load safely
+try:
+    init_db()
+except Exception as e:
+    print(f"⚠️ init_db warning: {e}")

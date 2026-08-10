@@ -8,8 +8,10 @@ from typing import List, Dict, Any, Optional
 from fastapi import UploadFile
 from backend.storage.session import SessionManager, BASE_DIR
 
-BATCH_BASE_DIR = os.path.join(BASE_DIR, "batches")
-os.makedirs(BATCH_BASE_DIR, exist_ok=True)
+try:
+    os.makedirs(BATCH_BASE_DIR, exist_ok=True)
+except Exception:
+    pass
 
 class BatchManager:
     @staticmethod

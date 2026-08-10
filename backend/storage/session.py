@@ -6,7 +6,11 @@ from fastapi import UploadFile
 
 from backend.storage.cloud_storage import CloudStorageManager
 
-BASE_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "sessions")
+parent_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if os.getenv("VERCEL") or not os.access(parent_dir, os.W_OK):
+    BASE_DIR = "/tmp/sessions"
+else:
+    BASE_DIR = os.path.join(parent_dir, "sessions")
 
 class SessionManager:
     @staticmethod
