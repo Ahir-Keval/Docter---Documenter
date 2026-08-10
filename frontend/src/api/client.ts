@@ -1,6 +1,6 @@
 import type { CurrentUser } from '../store/session';
 
-const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8000';
+const API_BASE = import.meta.env.VITE_API_BASE ?? (import.meta.env.PROD ? '' : 'http://localhost:8000');
 
 /** Fetch wrapper that always sends credentials (HttpOnly cookie) and redirects on 401 */
 async function apiFetch(url: string, options: RequestInit = {}): Promise<Response> {
