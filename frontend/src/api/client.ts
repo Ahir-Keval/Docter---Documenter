@@ -224,7 +224,7 @@ export const apiClient = {
     max_total_pages?: number;
     mode?: string;
   }> {
-    const res = await apiFetch(`${API_BASE}/preview/${sessionId}/${page}?mode=${mode}`);
+    const res = await apiFetch(`${API_BASE}/preview-image/${sessionId}/${page}?mode=${mode}`);
     if (!res.ok) throw new Error('Preview failed');
     return res.json();
   },

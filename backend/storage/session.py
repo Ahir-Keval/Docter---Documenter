@@ -22,7 +22,17 @@ class SessionManager:
         
     @staticmethod
     def get_session_dir(session_id: str) -> str:
-        return os.path.join(BASE_DIR, session_id)
+        session_dir = os.path.join(BASE_DIR, session_id)
+        os.makedirs(session_dir, exist_ok=True)
+        return session_dir
+
+    @staticmethod
+    def ensure_session_file(session_id: str, filename: str) -> str:
+        session_dir = SessionManager.get_session_dir(session_id)
+        local_path = os.path.join(session_dir, filename)
+        if not os.path.exists(local_path):
+            CloudStorageManager.download_file(f"{session_id}/{filename}", local_path)
+        return local_path
         
     @staticmethod
     async def save_upload(session_id: str, file: UploadFile) -> str:

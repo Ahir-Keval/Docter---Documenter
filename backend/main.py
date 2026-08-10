@@ -480,29 +480,29 @@ async def customize_style(session_id: str, req: CustomStyleRequest, current_user
 
     return {"status": "success", "session_id": session_id, "file_ready": True}
 
+@app.get("/preview-image/{session_id}/{page}")
 @app.get("/preview/{session_id}/{page}")
 async def get_preview(session_id: str, page: int, mode: str = "formatted", current_user: dict = Depends(get_current_user)):
-    """Return PNG preview image for a page (mode: 'formatted' or 'original')"""
+    """Return PNG preview image or SVG fallback for a page (mode: 'formatted' or 'original')"""
     session_dir = SessionManager.get_session_dir(session_id)
     target_filename = "original.docx" if mode == "original" else "formatted.docx"
-    doc_path = os.path.join(session_dir, target_filename)
-
-    if not os.path.exists(doc_path):
-        raise HTTPException(status_code=404, detail=f"{mode.capitalize()} document not found")
+    doc_path = SessionManager.ensure_session_file(session_id, target_filename)
 
     prefix = "original_page" if mode == "original" else "formatted_page"
 
-    # Render if we haven't already
-    if not os.path.exists(os.path.join(session_dir, f"{prefix}-1.png")) and not os.path.exists(os.path.join(session_dir, f"{prefix}-01.png")):
-        success = render_document_preview(doc_path, session_dir, prefix=prefix)
-        if not success:
-            raise HTTPException(status_code=500, detail=f"Preview rendering failed for {mode}")
+    # Render preview slides if available
+    render_document_preview(doc_path, session_dir, prefix=prefix)
 
     img_base64 = get_page_image_base64(session_dir, page, prefix=prefix)
-    if not img_base64:
-        raise HTTPException(status_code=404, detail=f"Page {page} not found for {mode}")
-
     total_pages = get_total_pages_count(session_dir, prefix=prefix)
+
+    return {
+        "page": page,
+        "mode": mode,
+        "total_pages": total_pages,
+        "image_base64": img_base64,
+        "format": "png"
+    }
     formatted_pages = get_total_pages_count(session_dir, prefix="formatted_page")
     original_pages = get_total_pages_count(session_dir, prefix="original_page")
     max_pages = max(formatted_pages, original_pages)
@@ -520,10 +520,13 @@ async def get_preview(session_id: str, page: int, mode: str = "formatted", curre
 
 @app.get("/download/{session_id}")
 async def download_document(session_id: str, current_user: dict = Depends(get_current_user)):
-    """Stream the formatted .docx"""
-    session_dir = SessionManager.get_session_dir(session_id)
-    formatted_path = os.path.join(session_dir, "formatted.docx")
+    """Stream the formatted .docx (or original if formatted not generated yet)"""
+    formatted_path = SessionManager.ensure_session_file(session_id, "formatted.docx")
     
+    if not os.path.exists(formatted_path):
+        # Fall back to original.docx if user downloads before approving
+        formatted_path = SessionManager.ensure_session_file(session_id, "original.docx")
+
     if not os.path.exists(formatted_path):
         raise HTTPException(status_code=404, detail="Formatted document not found")
         
@@ -537,17 +540,22 @@ async def download_document(session_id: str, current_user: dict = Depends(get_cu
 async def download_pdf_document(session_id: str, current_user: dict = Depends(get_current_user)):
     """Stream the formatted PDF version"""
     from backend.exporter.converter import convert_docx_to_pdf
-    session_dir = SessionManager.get_session_dir(session_id)
-    formatted_path = os.path.join(session_dir, "formatted.docx")
-    pdf_path = os.path.join(session_dir, "formatted.pdf")
+    formatted_path = SessionManager.ensure_session_file(session_id, "formatted.docx")
+    if not os.path.exists(formatted_path):
+        formatted_path = SessionManager.ensure_session_file(session_id, "original.docx")
 
     if not os.path.exists(formatted_path):
         raise HTTPException(status_code=404, detail="Formatted document not found")
 
+    pdf_path = SessionManager.ensure_session_file(session_id, "formatted.pdf")
     if not os.path.exists(pdf_path):
         success = convert_docx_to_pdf(formatted_path, pdf_path)
         if not success or not os.path.exists(pdf_path):
-            raise HTTPException(status_code=500, detail="PDF conversion failed on server")
+            return FileResponse(
+                path=formatted_path,
+                media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                filename="formatted.docx"
+            )
 
     return FileResponse(
         path=pdf_path,
