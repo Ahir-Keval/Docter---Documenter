@@ -48,18 +48,21 @@ def get_user_by_id(user_id: int) -> Optional[Dict[str, Any]]:
 def create_user(email: str, password_hash: str, full_name: Optional[str] = None, avatar_url: Optional[str] = None) -> Dict[str, Any]:
     """
     Insert a new user and return the created row.
-    Raises ValueError if the email already exists.
+    If the user already exists, returns the existing user.
     """
     from datetime import datetime
+    from backend.database import init_db
     normalized_email = email.lower().strip()
+    
+    existing = get_user_by_email(normalized_email)
+    if existing:
+        if existing.get("password_hash") == "*OAUTH*" and password_hash != "*OAUTH*":
+            return update_user_password(existing["id"], password_hash)
+        return existing
+
     supabase = get_supabase_client()
     if supabase:
         try:
-            existing = get_user_by_email(normalized_email)
-            if existing:
-                if existing.get("password_hash") == "*OAUTH*" and password_hash != "*OAUTH*":
-                    return update_user_password(existing["id"], password_hash)
-                raise ValueError(f"Email '{normalized_email}' is already registered.")
             user_data = {
                 "email": normalized_email,
                 "password_hash": password_hash,
@@ -72,11 +75,19 @@ def create_user(email: str, password_hash: str, full_name: Optional[str] = None,
                 user_data["avatar_url"] = avatar_url
 
             res = supabase.table("users").insert(user_data).execute()
-            return res.data[0]
-        except ValueError:
-            raise
+            if res.data and len(res.data) > 0:
+                return res.data[0]
+            created = get_user_by_email(normalized_email)
+            if created:
+                return created
         except Exception as e:
             print(f"Supabase error in create_user: {e}")
+
+    # SQLite fallback
+    try:
+        init_db()
+    except Exception:
+        pass
 
     conn = get_db_connection()
     cursor = conn.cursor()
@@ -89,6 +100,9 @@ def create_user(email: str, password_hash: str, full_name: Optional[str] = None,
         user_id = cursor.lastrowid
     except sqlite3.IntegrityError:
         conn.close()
+        existing = get_user_by_email(normalized_email)
+        if existing:
+            return existing
         raise ValueError(f"Email '{normalized_email}' is already registered.")
     conn.close()
     return get_user_by_id(user_id)
