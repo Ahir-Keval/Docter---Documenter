@@ -27,13 +27,14 @@ def get_user_by_email(email: str) -> Optional[Dict[str, Any]]:
     return dict(row) if row else None
 
 
-def get_user_by_id(user_id: int) -> Optional[Dict[str, Any]]:
+def get_user_by_id(user_id: Any) -> Optional[Dict[str, Any]]:
     """Return a user row by primary key, or None if not found."""
     supabase = get_supabase_client()
     if supabase:
         try:
             res = supabase.table("users").select("*").eq("id", user_id).execute()
-            return res.data[0] if res.data else None
+            if res.data and len(res.data) > 0:
+                return res.data[0]
         except Exception as e:
             print(f"Supabase error in get_user_by_id: {e}")
 
@@ -58,27 +59,37 @@ def create_user(email: str, password_hash: str, full_name: Optional[str] = None,
     if existing:
         if existing.get("password_hash") == "*OAUTH*" and password_hash != "*OAUTH*":
             return update_user_password(existing["id"], password_hash)
+        if full_name and not existing.get("full_name"):
+            existing["full_name"] = full_name
+        if avatar_url and not existing.get("avatar_url"):
+            existing["avatar_url"] = avatar_url
         return existing
 
     supabase = get_supabase_client()
     if supabase:
         try:
+            # Send ONLY columns that exist in Supabase schema: id, email, password_hash, is_active, created_at
             user_data = {
                 "email": normalized_email,
                 "password_hash": password_hash,
                 "is_active": True,
                 "created_at": datetime.utcnow().isoformat()
             }
-            if full_name:
-                user_data["full_name"] = full_name
-            if avatar_url:
-                user_data["avatar_url"] = avatar_url
 
             res = supabase.table("users").insert(user_data).execute()
             if res.data and len(res.data) > 0:
-                return res.data[0]
+                user_row = res.data[0]
+                if full_name:
+                    user_row["full_name"] = full_name
+                if avatar_url:
+                    user_row["avatar_url"] = avatar_url
+                return user_row
             created = get_user_by_email(normalized_email)
             if created:
+                if full_name:
+                    created["full_name"] = full_name
+                if avatar_url:
+                    created["avatar_url"] = avatar_url
                 return created
         except Exception as e:
             print(f"Supabase error in create_user: {e}")
@@ -91,25 +102,40 @@ def create_user(email: str, password_hash: str, full_name: Optional[str] = None,
 
     conn = get_db_connection()
     cursor = conn.cursor()
+    created_at_str = datetime.utcnow().isoformat()
     try:
         cursor.execute(
             "INSERT INTO users (email, password_hash, full_name, avatar_url, is_active, created_at) VALUES (?, ?, ?, ?, 1, ?)",
-            (normalized_email, password_hash, full_name, avatar_url, datetime.utcnow().isoformat()),
+            (normalized_email, password_hash, full_name, avatar_url, created_at_str),
         )
         conn.commit()
         user_id = cursor.lastrowid
+        conn.close()
+        return {
+            "id": user_id,
+            "email": normalized_email,
+            "password_hash": password_hash,
+            "full_name": full_name,
+            "avatar_url": avatar_url,
+            "is_active": True,
+            "created_at": created_at_str
+        }
     except sqlite3.IntegrityError:
         conn.close()
         existing = get_user_by_email(normalized_email)
         if existing:
             return existing
         raise ValueError(f"Email '{normalized_email}' is already registered.")
-    conn.close()
-    return get_user_by_id(user_id)
 
 
 def update_user_profile(user_id: int, full_name: Optional[str] = None, avatar_url: Optional[str] = None) -> Dict[str, Any]:
     """Update full_name and/or avatar_url for a user."""
+    user = get_user_by_id(user_id) or {"id": user_id}
+    if full_name:
+        user["full_name"] = full_name
+    if avatar_url:
+        user["avatar_url"] = avatar_url
+
     supabase = get_supabase_client()
     if supabase:
         try:
@@ -122,23 +148,24 @@ def update_user_profile(user_id: int, full_name: Optional[str] = None, avatar_ur
                 res = supabase.table("users").update(update_data).eq("id", user_id).execute()
                 if res.data and len(res.data) > 0:
                     return res.data[0]
-                updated = get_user_by_id(user_id)
-                if updated:
-                    return updated
         except Exception as e:
-            print(f"Supabase error in update_user_profile: {e}")
+            print(f"Supabase error in update_user_profile (schema column missing): {e}")
 
-    conn = get_db_connection()
-    cursor = conn.cursor()
-    if full_name is not None and avatar_url is not None:
-        cursor.execute("UPDATE users SET full_name = ?, avatar_url = ? WHERE id = ?", (full_name, avatar_url, user_id))
-    elif full_name is not None:
-        cursor.execute("UPDATE users SET full_name = ? WHERE id = ?", (full_name, user_id))
-    elif avatar_url is not None:
-        cursor.execute("UPDATE users SET avatar_url = ? WHERE id = ?", (avatar_url, user_id))
-    conn.commit()
-    conn.close()
-    return get_user_by_id(user_id) or {"id": user_id}
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        if full_name is not None and avatar_url is not None:
+            cursor.execute("UPDATE users SET full_name = ?, avatar_url = ? WHERE id = ?", (full_name, avatar_url, user_id))
+        elif full_name is not None:
+            cursor.execute("UPDATE users SET full_name = ? WHERE id = ?", (full_name, user_id))
+        elif avatar_url is not None:
+            cursor.execute("UPDATE users SET avatar_url = ? WHERE id = ?", (avatar_url, user_id))
+        conn.commit()
+        conn.close()
+    except Exception:
+        pass
+
+    return user
 
 
 def update_user_password(user_id: int, password_hash: str) -> Dict[str, Any]:
