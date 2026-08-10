@@ -6,7 +6,6 @@ const API_BASE = import.meta.env.VITE_API_BASE ?? (import.meta.env.PROD ? '' : '
 async function apiFetch(url: string, options: RequestInit = {}): Promise<Response> {
   const res = await fetch(url, { ...options, credentials: 'include' });
   if (res.status === 401) {
-    // Token expired or missing — bounce to login
     if (window.location.pathname !== '/login' && window.location.pathname !== '/register') {
       window.location.href = '/login';
     }
@@ -17,14 +16,19 @@ async function apiFetch(url: string, options: RequestInit = {}): Promise<Respons
 /** Safely parse JSON response or throw server error text */
 async function parseJsonResponse(res: Response): Promise<any> {
   const text = await res.text();
+  let data: any = {};
   try {
-    return JSON.parse(text);
+    data = JSON.parse(text);
   } catch {
     if (!res.ok) {
-      throw new Error(`Server error (${res.status}). Please check Vercel environment variables.`);
+      throw new Error(`Server error (${res.status}). Please try again or check deployment logs.`);
     }
     return {};
   }
+  if (!res.ok) {
+    throw new Error(data.detail || data.message || `Request failed with status ${res.status}`);
+  }
+  return data;
 }
 
 
@@ -83,7 +87,6 @@ export interface SummaryReport {
   tables_improved: number;
   lists_fixed: number;
   formatting_time_s: number;
-  // Populated when strict mode was used
   changes?: ChangeRecord[];
   change_summary?: Record<string, number>;
   total_changes?: number;
@@ -97,9 +100,7 @@ export const apiClient = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, password }),
     });
-    const data = await parseJsonResponse(res);
-    if (!res.ok) throw new Error(data.detail || 'Registration failed');
-    return data;
+    return parseJsonResponse(res);
   },
 
   async login(email: string, password: string): Promise<CurrentUser> {
@@ -108,9 +109,7 @@ export const apiClient = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, password }),
     });
-    const data = await parseJsonResponse(res);
-    if (!res.ok) throw new Error(data.detail || 'Login failed');
-    return data;
+    return parseJsonResponse(res);
   },
 
   async loginWithGoogle(token: string): Promise<CurrentUser> {
@@ -119,9 +118,7 @@ export const apiClient = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ token }),
     });
-    const data = await parseJsonResponse(res);
-    if (!res.ok) throw new Error(data.detail || 'Google Login failed');
-    return data;
+    return parseJsonResponse(res);
   },
 
   async updateProfile(full_name?: string, avatar_url?: string): Promise<CurrentUser> {
@@ -131,7 +128,6 @@ export const apiClient = {
       body: JSON.stringify({ full_name, avatar_url }),
     });
     const data = await parseJsonResponse(res);
-    if (!res.ok) throw new Error(data.detail || 'Failed to update profile');
     if (data.avatar_url && data.avatar_url.startsWith('/')) {
       data.avatar_url = `${API_BASE}${data.avatar_url}`;
     }
@@ -147,7 +143,6 @@ export const apiClient = {
       body: formData,
     });
     const data = await parseJsonResponse(res);
-    if (!res.ok) throw new Error(data.detail || 'Failed to upload avatar image');
     if (data.avatar_url && data.avatar_url.startsWith('/')) {
       data.avatar_url = `${API_BASE}${data.avatar_url}`;
     }
@@ -181,8 +176,7 @@ export const apiClient = {
       method: 'POST',
       body: formData,
     });
-    if (!res.ok) throw new Error('Upload failed');
-    return res.json();
+    return parseJsonResponse(res);
   },
 
   async analyzeDocument(sessionId: string, provider: string, apiKey: string): Promise<AnalyzeResponse> {
@@ -193,8 +187,7 @@ export const apiClient = {
     const res = await apiFetch(`${API_BASE}/analyze/${sessionId}?${params.toString()}`, {
       method: 'POST',
     });
-    if (!res.ok) throw new Error('Analysis failed');
-    return res.json();
+    return parseJsonResponse(res);
   },
   
   async approvePlan(
@@ -212,8 +205,7 @@ export const apiClient = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(plan),
     });
-    if (!res.ok) throw new Error('Approval failed');
-    return res.json();
+    return parseJsonResponse(res);
   },
   
   async getPreview(sessionId: string, page: number, mode: 'formatted' | 'original' = 'formatted'): Promise<{
@@ -225,8 +217,7 @@ export const apiClient = {
     mode?: string;
   }> {
     const res = await apiFetch(`${API_BASE}/preview-image/${sessionId}/${page}?mode=${mode}`);
-    if (!res.ok) throw new Error('Preview failed');
-    return res.json();
+    return parseJsonResponse(res);
   },
   
   async customizeStyle(sessionId: string, params: {
@@ -246,8 +237,7 @@ export const apiClient = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(params),
     });
-    if (!res.ok) throw new Error('Failed to re-format custom style');
-    return res.json();
+    return parseJsonResponse(res);
   },
   
   getDownloadUrl(sessionId: string): string {
@@ -278,8 +268,7 @@ export const apiClient = {
       method: 'POST',
       body: formData,
     });
-    if (!res.ok) throw new Error('Batch upload failed');
-    return res.json();
+    return parseJsonResponse(res);
   },
 
   async processBatch(batchId: string, options: {
@@ -298,14 +287,12 @@ export const apiClient = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(options),
     });
-    if (!res.ok) throw new Error('Batch processing failed');
-    return res.json();
+    return parseJsonResponse(res);
   },
 
   async getBatchStatus(batchId: string): Promise<any> {
     const res = await apiFetch(`${API_BASE}/batch/status/${batchId}`);
-    if (!res.ok) throw new Error('Failed to fetch batch status');
-    return res.json();
+    return parseJsonResponse(res);
   },
 
   getBatchZipDownloadUrl(batchId: string): string {
@@ -333,24 +320,21 @@ export const apiClient = {
     }>;
   }> {
     const res = await apiFetch(`${API_BASE}/history`);
-    if (!res.ok) throw new Error('Failed to fetch history');
-    return res.json();
+    return parseJsonResponse(res);
   },
 
   async deleteHistory(recordType: 'document' | 'batch', recordId: string): Promise<any> {
     const res = await apiFetch(`${API_BASE}/history/${recordType}/${recordId}`, {
       method: 'DELETE',
     });
-    if (!res.ok) throw new Error('Failed to delete history record');
-    return res.json();
+    return parseJsonResponse(res);
   },
 
   async indexDocument(sessionId: string): Promise<any> {
     const res = await apiFetch(`${API_BASE}/documents/${sessionId}/index`, {
       method: 'POST',
     });
-    if (!res.ok) throw new Error('Failed to start document indexing');
-    return res.json();
+    return parseJsonResponse(res);
   },
 
   async askQuestion(
@@ -385,21 +369,19 @@ export const apiClient = {
   async getChatHistory(sessionId: string): Promise<Array<{ role: 'user' | 'assistant'; content: string }>> {
     const res = await apiFetch(`${API_BASE}/documents/${sessionId}/chats`);
     if (!res.ok) return [];
-    return res.json();
+    return parseJsonResponse(res);
   },
 
   async clearChatHistory(sessionId: string): Promise<any> {
     const res = await apiFetch(`${API_BASE}/documents/${sessionId}/chats`, {
       method: 'DELETE',
     });
-    if (!res.ok) throw new Error('Failed to clear chat history');
-    return res.json();
+    return parseJsonResponse(res);
   },
 
   async createSampleSession(sampleType: string): Promise<{ session_id: string; filename: string }> {
     const res = await apiFetch(`${API_BASE}/sample/${sampleType}`, { method: 'POST' });
-    if (!res.ok) throw new Error('Failed to create sample document');
-    return res.json();
+    return parseJsonResponse(res);
   },
 
   async rewriteParagraph(sessionId: string, text: string, mode: string): Promise<{ status: string; rewritten_text: string }> {
@@ -412,26 +394,22 @@ export const apiClient = {
       headers,
       body: JSON.stringify({ text, mode }),
     });
-    if (!res.ok) throw new Error('Failed to rewrite text');
-    return res.json();
+    return parseJsonResponse(res);
   },
 
   async inspectLayout(sessionId: string): Promise<{ total_paragraphs: number; heading_count: number; headings_without_keep_with_next: number; orphan_line_risks: number; estimated_pages: number }> {
     const res = await apiFetch(`${API_BASE}/documents/${sessionId}/layout-inspect`);
-    if (!res.ok) throw new Error('Failed to inspect document layout');
-    return res.json();
+    return parseJsonResponse(res);
   },
 
   async fixLayoutBreaks(sessionId: string): Promise<{ status: string; fixed_count: number; message: string }> {
     const res = await apiFetch(`${API_BASE}/documents/${sessionId}/fix-layout-breaks`, { method: 'POST' });
-    if (!res.ok) throw new Error('Failed to fix layout breaks');
-    return res.json();
+    return parseJsonResponse(res);
   },
 
   async getDocumentParagraphs(sessionId: string): Promise<{ status: string; paragraphs: Array<{ id: number; text: string; is_heading: boolean; style: string }> }> {
     const res = await apiFetch(`${API_BASE}/documents/${sessionId}/paragraphs`);
-    if (!res.ok) throw new Error('Failed to fetch document paragraphs');
-    return res.json();
+    return parseJsonResponse(res);
   },
 
   async rewriteWholeDocument(sessionId: string, mode: string): Promise<{ status: string; rewritten_count: number; message: string }> {
@@ -444,14 +422,12 @@ export const apiClient = {
       headers,
       body: JSON.stringify({ mode }),
     });
-    if (!res.ok) throw new Error('Failed to rewrite document');
-    return res.json();
+    return parseJsonResponse(res);
   },
   
   async getReport(sessionId: string): Promise<{summary: SummaryReport, changes: ChangeRecord[], change_summary: Record<string, number>, total_changes: number}> {
     const res = await apiFetch(`${API_BASE}/report/${sessionId}`);
-    if (!res.ok) throw new Error('Report fetch failed');
-    return res.json();
+    return parseJsonResponse(res);
   },
   
   async testConnection(provider: string, apiKey: string): Promise<{status: string, message: string}> {
@@ -460,7 +436,6 @@ export const apiClient = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ provider, api_key: apiKey }),
     });
-    if (!res.ok) throw new Error('Connection test failed');
-    return res.json();
+    return parseJsonResponse(res);
   }
 };
