@@ -120,8 +120,11 @@ def update_user_profile(user_id: int, full_name: Optional[str] = None, avatar_ur
                 update_data["avatar_url"] = avatar_url
             if update_data:
                 res = supabase.table("users").update(update_data).eq("id", user_id).execute()
-                if res.data:
+                if res.data and len(res.data) > 0:
                     return res.data[0]
+                updated = get_user_by_id(user_id)
+                if updated:
+                    return updated
         except Exception as e:
             print(f"Supabase error in update_user_profile: {e}")
 
@@ -135,7 +138,7 @@ def update_user_profile(user_id: int, full_name: Optional[str] = None, avatar_ur
         cursor.execute("UPDATE users SET avatar_url = ? WHERE id = ?", (avatar_url, user_id))
     conn.commit()
     conn.close()
-    return get_user_by_id(user_id)
+    return get_user_by_id(user_id) or {"id": user_id}
 
 
 def update_user_password(user_id: int, password_hash: str) -> Dict[str, Any]:

@@ -24,9 +24,14 @@ def get_current_user(access_token: Optional[str] = Cookie(default=None)) -> dict
     if payload is None:
         raise credentials_exc
 
-    user_id = int(payload["sub"])
+    sub = payload["sub"]
+    try:
+        user_id = int(sub)
+    except (ValueError, TypeError):
+        user_id = sub
+
     user = get_user_by_id(user_id)
-    if user is None or not user["is_active"]:
+    if user is None or not user.get("is_active", True):
         raise credentials_exc
 
     return {

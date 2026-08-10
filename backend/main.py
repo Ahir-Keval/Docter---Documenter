@@ -208,16 +208,19 @@ def google_login(req: GoogleLoginRequest, response: Response):
                 user = create_user(email, "*OAUTH*", full_name=name, avatar_url=picture)
             except Exception:
                 user = get_user_by_email(email)
-                if not user:
-                    raise HTTPException(status_code=400, detail="Could not create user account.")
-        else:
-            # Update name/avatar if not set yet
-            if not user.get("full_name") or not user.get("avatar_url"):
-                user = update_user_profile(
-                    user["id"],
-                    full_name=user.get("full_name") or name,
-                    avatar_url=user.get("avatar_url") or picture
-                )
+
+        if not user:
+            raise HTTPException(status_code=400, detail="Could not retrieve or create user account.")
+
+        # Update name/avatar if not set yet, without overwriting 'user' if profile update returns None
+        if not user.get("full_name") or not user.get("avatar_url"):
+            updated_user = update_user_profile(
+                user["id"],
+                full_name=user.get("full_name") or name,
+                avatar_url=user.get("avatar_url") or picture
+            )
+            if updated_user:
+                user = updated_user
                 
         # Generate our own session JWT
         access_token = create_access_token(user_id=user["id"], email=user["email"])
