@@ -209,7 +209,9 @@ export const apiClient = {
   },
   
   async getPreview(sessionId: string, page: number, mode: 'formatted' | 'original' = 'formatted'): Promise<{
-    image_data: string;
+    image_base64?: string;
+    image_data?: string;
+    format?: string;
     total_pages?: number;
     formatted_total_pages?: number;
     original_total_pages?: number;

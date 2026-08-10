@@ -212,30 +212,54 @@ def cleanup_expired_records(days: int = 7) -> Dict[str, int]:
         "expired_batches_deleted": len(expired_batches),
     }
 
-def get_all_history(user_id: int) -> Dict[str, List[Dict[str, Any]]]:
+def get_all_history(user_id: Any) -> Dict[str, List[Dict[str, Any]]]:
     """Returns documents and batches for a specific user, after auto-cleaning expired ones."""
-    cleanup_expired_records(days=7)
+    try:
+        cleanup_expired_records(days=7)
+    except Exception:
+        pass
+
+    docs_list = []
+    batches_list = []
 
     supabase = get_supabase_client()
     if supabase:
         try:
-            docs_res = supabase.table("documents").select("*").eq("user_id", user_id).order("created_at", desc=True).execute()
-            batches_res = supabase.table("batches").select("*").eq("user_id", user_id).order("created_at", desc=True).execute()
-            return {"documents": docs_res.data or [], "batches": batches_res.data or []}
+            docs_res = supabase.table("documents").select("*").eq("user_id", str(user_id)).order("created_at", desc=True).execute()
+            docs_list = docs_res.data or []
+            if not docs_list:
+                try:
+                    docs_res_int = supabase.table("documents").select("*").eq("user_id", int(user_id)).order("created_at", desc=True).execute()
+                    docs_list = docs_res_int.data or []
+                except Exception:
+                    pass
+
+            batches_res = supabase.table("batches").select("*").eq("user_id", str(user_id)).order("created_at", desc=True).execute()
+            batches_list = batches_res.data or []
+            if not batches_list:
+                try:
+                    batches_res_int = supabase.table("batches").select("*").eq("user_id", int(user_id)).order("created_at", desc=True).execute()
+                    batches_list = batches_res_int.data or []
+                except Exception:
+                    pass
+
+            return {"documents": docs_list, "batches": batches_list}
         except Exception as e:
             print(f"Supabase error in get_all_history: {e}")
 
-    conn = get_db_connection()
-    cursor = conn.cursor()
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute("SELECT * FROM documents WHERE user_id = ? OR user_id = ? ORDER BY created_at DESC", (str(user_id), user_id))
+        docs_list = [dict(row) for row in cursor.fetchall()]
 
-    cursor.execute("SELECT * FROM documents WHERE user_id = ? ORDER BY created_at DESC", (user_id,))
-    docs = [dict(row) for row in cursor.fetchall()]
+        cursor.execute("SELECT * FROM batches WHERE user_id = ? OR user_id = ? ORDER BY created_at DESC", (str(user_id), user_id))
+        batches_list = [dict(row) for row in cursor.fetchall()]
+        conn.close()
+    except Exception:
+        pass
 
-    cursor.execute("SELECT * FROM batches WHERE user_id = ? ORDER BY created_at DESC", (user_id,))
-    batches = [dict(row) for row in cursor.fetchall()]
-
-    conn.close()
-    return {"documents": docs, "batches": batches}
+    return {"documents": docs_list, "batches": batches_list}
 
 def delete_history_record(record_type: str, record_id: str, user_id: int) -> bool:
     """Deletes a document or batch record from SQLite, enforcing ownership."""

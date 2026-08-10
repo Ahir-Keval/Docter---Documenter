@@ -129,7 +129,10 @@ const PreviewPage: React.FC = () => {
     try {
       const targetPage = Math.min(page, formattedTotalPages);
       const res = await apiClient.getPreview(sessionId, targetPage, 'formatted');
-      setFormattedSrc(`data:image/png;base64,${res.image_data}`);
+      const rawImg = res.image_base64 || res.image_data || '';
+      const mime = (res.format === 'svg' || rawImg.startsWith('PHN2Zy')) ? 'image/svg+xml' : 'image/png';
+      setFormattedSrc(`data:${mime};base64,${rawImg}`);
+      if (res.total_pages) setFormattedTotalPages(res.total_pages);
       if (res.formatted_total_pages) setFormattedTotalPages(res.formatted_total_pages);
       if (res.original_total_pages) setOriginalTotalPages(res.original_total_pages);
       if (res.max_total_pages) setMaxPages(res.max_total_pages);
@@ -157,7 +160,10 @@ const PreviewPage: React.FC = () => {
         const targetPage = Math.min(page, originalTotalPages);
         const res = await apiClient.getPreview(sessionId, targetPage, 'original');
         if (isMounted) {
-          setOriginalSrc(`data:image/png;base64,${res.image_data}`);
+          const rawImg = res.image_base64 || res.image_data || '';
+          const mime = (res.format === 'svg' || rawImg.startsWith('PHN2Zy')) ? 'image/svg+xml' : 'image/png';
+          setOriginalSrc(`data:${mime};base64,${rawImg}`);
+          if (res.total_pages) setOriginalTotalPages(res.total_pages);
           if (res.formatted_total_pages) setFormattedTotalPages(res.formatted_total_pages);
           if (res.original_total_pages) setOriginalTotalPages(res.original_total_pages);
           if (res.max_total_pages) setMaxPages(res.max_total_pages);
