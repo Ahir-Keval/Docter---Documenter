@@ -9,7 +9,7 @@ const AboutPage: React.FC = () => {
   return (
     <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="container" style={{ paddingBottom: '4rem' }}>
       <div style={{ maxWidth: '820px', margin: '0 auto' }}>
-        
+
         {/* Back Button */}
         <button
           onClick={() => navigate(-1)}
@@ -79,6 +79,49 @@ const AboutPage: React.FC = () => {
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.9rem', fontWeight: 600 }}>
               <CheckCircle2 size={16} color="#059669" /> LibreOffice & Poppler Conversion
             </div>
+          </div>
+        </div>
+
+        {/* Developer & Creator Section */}
+        <div className="card" style={{ padding: '2.25rem', marginBottom: '3.5rem', border: '1px solid var(--border)', backgroundColor: 'white' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1.5rem' }}>
+            <div>
+              <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--accent)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                DEVELOPER & CREATOR
+              </span>
+              <h2 style={{ fontSize: '1.4rem', fontWeight: 800, margin: '0.35rem 0 0.35rem 0', color: 'var(--text-main)' }}>
+                Keval Bambhaniya
+              </h2>
+              <p className="text-muted" style={{ fontSize: '0.95rem', margin: 0, maxWidth: '640px', lineHeight: 1.6 }}>
+                Hi! I'm Keval, creator of Docter AI. I built this because manually fixing ugly Word margins, fonts, and headings wasn't a good use of anyone's life — so I taught an AI to turn formatting chaos into clean, presentable files.
+              </p>
+            </div>
+
+            <a
+              href="https://www.linkedin.com/in/keval-bambhaniya?utm_source=share_via&utm_content=profile&utm_medium=member_android"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn btn-primary"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.5rem',
+                padding: '0.7rem 1.3rem',
+                fontSize: '0.9rem',
+                fontWeight: 600,
+                borderRadius: '12px',
+                textDecoration: 'none',
+                backgroundColor: '#0A66C2',
+                color: 'white',
+                border: 'none',
+                boxShadow: '0 4px 12px rgba(10,102,194,0.25)',
+              }}
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37h2.77z" />
+              </svg>
+              Connect on LinkedIn
+            </a>
           </div>
         </div>
 

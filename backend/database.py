@@ -68,6 +68,18 @@ def init_db():
     conn.commit()
 
     # ── Safe migrations for existing databases ─────────────────────────────────
+    try:
+        cursor.execute("ALTER TABLE users ADD COLUMN full_name TEXT")
+        conn.commit()
+    except Exception:
+        pass
+
+    try:
+        cursor.execute("ALTER TABLE users ADD COLUMN avatar_url TEXT")
+        conn.commit()
+    except Exception:
+        pass
+
     # Add user_id column to documents if it doesn't exist yet
     try:
         cursor.execute("ALTER TABLE documents ADD COLUMN user_id INTEGER REFERENCES users(id) ON DELETE SET NULL")

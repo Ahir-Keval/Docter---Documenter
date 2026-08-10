@@ -30,7 +30,7 @@ from backend.database import (
 from backend.auth.dependencies import get_current_user
 from backend.auth.hashing import hash_password, verify_password
 from backend.auth.jwt_utils import create_access_token, ACCESS_TOKEN_EXPIRE_HOURS
-from backend.auth.user_db import get_user_by_email, create_user
+from backend.auth.user_db import get_user_by_email, create_user, update_user_profile
 from google.oauth2 import id_token
 from google.auth.transport import requests as google_requests
 import os
@@ -63,6 +63,10 @@ class LoginRequest(BaseModel):
 
 class GoogleLoginRequest(BaseModel):
     token: str
+
+class ProfileUpdateRequest(BaseModel):
+    full_name: Optional[str] = None
+    avatar_url: Optional[str] = None
 
 # ── Auth Endpoints ──────────────────────────────────────────────────────────
 
@@ -109,7 +113,63 @@ def logout(response: Response):
 @app.get("/auth/me")
 def get_me(user: dict = Depends(get_current_user)):
     """Return the currently authenticated user based on the HttpOnly cookie."""
-    return {"id": user["id"], "email": user["email"]}
+    return {
+        "id": user["id"],
+        "email": user["email"],
+        "full_name": user.get("full_name"),
+        "avatar_url": user.get("avatar_url")
+    }
+
+@app.put("/auth/profile")
+def update_profile(req: ProfileUpdateRequest, user: dict = Depends(get_current_user)):
+    """Update current user's full_name and/or avatar_url."""
+    updated = update_user_profile(user["id"], full_name=req.full_name, avatar_url=req.avatar_url)
+    return {
+        "id": updated["id"],
+        "email": updated["email"],
+        "full_name": updated.get("full_name"),
+        "avatar_url": updated.get("avatar_url")
+    }
+
+AVATARS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sessions", "avatars")
+os.makedirs(AVATARS_DIR, exist_ok=True)
+
+@app.post("/auth/avatar")
+async def upload_avatar(file: UploadFile = File(...), user: dict = Depends(get_current_user)):
+    """Upload a custom profile avatar image for the current user."""
+    if not file.content_type.startswith("image/"):
+        raise HTTPException(status_code=400, detail="Only image files (PNG, JPG, WEBP) are allowed.")
+
+    file_ext = os.path.splitext(file.filename)[1] or ".png"
+    safe_filename = f"avatar_user_{user['id']}{file_ext}"
+    local_avatar_path = os.path.join(AVATARS_DIR, safe_filename)
+
+    content = await file.read()
+    with open(local_avatar_path, "wb") as f:
+        f.write(content)
+
+    # Sync to Cloud Storage if enabled
+    from backend.storage.cloud_storage import CloudStorageManager
+    CloudStorageManager.upload_file(local_avatar_path, f"avatars/{safe_filename}")
+
+    # Relative path / url to serve via backend
+    avatar_url = f"/auth/avatar/{safe_filename}"
+    updated = update_user_profile(user["id"], avatar_url=avatar_url)
+
+    return {
+        "id": updated["id"],
+        "email": updated["email"],
+        "full_name": updated.get("full_name"),
+        "avatar_url": updated.get("avatar_url")
+    }
+
+@app.get("/auth/avatar/{filename}")
+def serve_avatar(filename: str):
+    """Serve profile avatar image files."""
+    file_path = os.path.join(AVATARS_DIR, filename)
+    if not os.path.exists(file_path):
+        raise HTTPException(status_code=404, detail="Avatar image not found.")
+    return FileResponse(file_path)
 
 @app.post("/auth/google")
 def google_login(req: GoogleLoginRequest, response: Response):
@@ -120,16 +180,27 @@ def google_login(req: GoogleLoginRequest, response: Response):
             req.token, google_requests.Request(), GOOGLE_CLIENT_ID
         )
         email = idinfo.get("email")
+        name = idinfo.get("name")
+        picture = idinfo.get("picture")
+
         if not email:
             raise HTTPException(status_code=400, detail="Google token has no email.")
             
         user = get_user_by_email(email)
         if not user:
-            # Auto-register new users from Google
+            # Auto-register new users from Google with avatar and name
             try:
-                user = create_user(email, "*OAUTH*")
+                user = create_user(email, "*OAUTH*", full_name=name, avatar_url=picture)
             except ValueError as e:
                 raise HTTPException(status_code=400, detail=str(e))
+        else:
+            # Update name/avatar if not set yet
+            if not user.get("full_name") or not user.get("avatar_url"):
+                user = update_user_profile(
+                    user["id"],
+                    full_name=user.get("full_name") or name,
+                    avatar_url=user.get("avatar_url") or picture
+                )
                 
         # Generate our own session JWT
         access_token = create_access_token(user_id=user["id"], email=user["email"])
@@ -143,7 +214,12 @@ def google_login(req: GoogleLoginRequest, response: Response):
             samesite="lax",
             max_age=ACCESS_TOKEN_EXPIRE_HOURS * 3600,
         )
-        return {"id": user["id"], "email": user["email"]}
+        return {
+            "id": user["id"],
+            "email": user["email"],
+            "full_name": user.get("full_name"),
+            "avatar_url": user.get("avatar_url")
+        }
         
     except ValueError as e:
         # Invalid token

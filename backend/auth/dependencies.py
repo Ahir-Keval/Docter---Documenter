@@ -29,4 +29,9 @@ def get_current_user(access_token: Optional[str] = Cookie(default=None)) -> dict
     if user is None or not user["is_active"]:
         raise credentials_exc
 
-    return {"id": user["id"], "email": user["email"]}
+    return {
+        "id": user["id"],
+        "email": user["email"],
+        "full_name": user.get("full_name"),
+        "avatar_url": user.get("avatar_url"),
+    }

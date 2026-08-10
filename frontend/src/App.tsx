@@ -11,8 +11,10 @@ import HistoryPage from './pages/HistoryPage';
 import AboutPage from './pages/AboutPage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
+import { ProfilePage } from './pages/ProfilePage';
 import ProtectedRoute from './components/ProtectedRoute';
 import { DocTerLogo } from './components/DocTerLogo';
+import { Footer } from './components/Footer';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Settings as SettingsIcon, History, Info, Files, LogOut, User } from 'lucide-react';
 import { useAppStore } from './store/session';
@@ -54,12 +56,13 @@ function Header() {
           </Link>
 
           {currentUser && (
-            <nav style={{ display: 'flex', alignItems: 'center', gap: '1.75rem' }}>
+            <nav style={{ display: 'flex', alignItems: 'center', gap: '1.25rem' }}>
               <Link 
                 to="/batch" 
+                className="nav-item-link"
                 style={{
                   fontSize: '0.92rem', fontWeight: 600, color: 'var(--primary)',
-                  textDecoration: 'none', transition: 'color 0.15s ease',
+                  textDecoration: 'none',
                   display: 'flex', alignItems: 'center', gap: '0.4rem'
                 }}
               >
@@ -68,9 +71,10 @@ function Header() {
 
               <Link 
                 to="/history" 
+                className="nav-item-link"
                 style={{
                   fontSize: '0.92rem', fontWeight: 600, color: 'var(--primary)',
-                  textDecoration: 'none', transition: 'color 0.15s ease',
+                  textDecoration: 'none',
                   display: 'flex', alignItems: 'center', gap: '0.4rem'
                 }}
               >
@@ -79,13 +83,26 @@ function Header() {
 
               <Link 
                 to="/about" 
+                className="nav-item-link"
                 style={{
                   fontSize: '0.92rem', fontWeight: 600, color: 'var(--primary)',
-                  textDecoration: 'none', transition: 'color 0.15s ease',
+                  textDecoration: 'none',
                   display: 'flex', alignItems: 'center', gap: '0.4rem'
                 }}
               >
                 <Info size={16} color="#059669" /> About Us
+              </Link>
+
+              <Link 
+                to="/profile" 
+                className="nav-item-link"
+                style={{
+                  fontSize: '0.92rem', fontWeight: 600, color: 'var(--primary)',
+                  textDecoration: 'none',
+                  display: 'flex', alignItems: 'center', gap: '0.4rem'
+                }}
+              >
+                <User size={16} color="#0EA5E9" /> Profile
               </Link>
             </nav>
           )}
@@ -95,15 +112,35 @@ function Header() {
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
           {currentUser ? (
             <>
-              <div style={{ 
-                display: 'flex', alignItems: 'center', gap: '0.5rem',
-                padding: '0.4rem 0.75rem', borderRadius: '20px',
-                backgroundColor: 'var(--bg-main)', border: '1px solid var(--border)',
-                fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-main)'
-              }}>
-                <User size={16} color="var(--accent)" />
-                {currentUser.email.split('@')[0]}
-              </div>
+              <Link 
+                to="/profile" 
+                className="user-avatar-link"
+                style={{ 
+                  display: 'flex', alignItems: 'center', gap: '0.5rem',
+                  textDecoration: 'none', color: 'var(--text-main)',
+                  fontSize: '0.92rem', fontWeight: 600,
+                  marginRight: '0.25rem'
+                }}
+                title="My Profile"
+              >
+                {currentUser.avatar_url ? (
+                  <img 
+                    src={currentUser.avatar_url} 
+                    alt="Avatar" 
+                    style={{ width: 32, height: 32, borderRadius: '50%', objectFit: 'cover' }} 
+                  />
+                ) : (
+                  <div style={{
+                    width: 32, height: 32, borderRadius: '50%',
+                    background: 'linear-gradient(135deg, #0EA5E9, #7C3AED)',
+                    color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    fontSize: '0.85rem', fontWeight: 700
+                  }}>
+                    {(currentUser.full_name || currentUser.email).charAt(0).toUpperCase()}
+                  </div>
+                )}
+                <span>{currentUser.full_name || currentUser.email.split('@')[0]}</span>
+              </Link>
               <Link to="/settings" className="btn btn-secondary" style={{ padding: '0.55rem', borderRadius: '50%' }} title="Settings">
                 <SettingsIcon size={18} />
               </Link>
@@ -148,6 +185,7 @@ function App() {
                 <Route path="/report" element={<ReportPage />} />
                 <Route path="/history" element={<HistoryPage />} />
                 <Route path="/settings" element={<SettingsPage />} />
+                <Route path="/profile" element={<ProfilePage />} />
               </Route>
 
               <Route path="*" element={<Navigate to="/" replace />} />
@@ -155,9 +193,7 @@ function App() {
           </ErrorBoundary>
         </main>
         
-        <footer style={{ padding: '2rem 0', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.875rem' }}>
-          <p>© 2026 Docter (Documenter). All rights reserved.</p>
-        </footer>
+        <Footer />
       </div>
     </BrowserRouter>
   );

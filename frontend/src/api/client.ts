@@ -1,3 +1,5 @@
+import type { CurrentUser } from '../store/session';
+
 const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8000';
 
 /** Fetch wrapper that always sends credentials (HttpOnly cookie) and redirects on 401 */
@@ -87,7 +89,7 @@ export const apiClient = {
     return data;
   },
 
-  async login(email: string, password: string): Promise<{ id: number; email: string }> {
+  async login(email: string, password: string): Promise<CurrentUser> {
     const res = await apiFetch(`${API_BASE}/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -98,7 +100,7 @@ export const apiClient = {
     return data;
   },
 
-  async loginWithGoogle(token: string): Promise<{ id: number; email: string }> {
+  async loginWithGoogle(token: string): Promise<CurrentUser> {
     const res = await apiFetch(`${API_BASE}/auth/google`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -109,15 +111,49 @@ export const apiClient = {
     return data;
   },
 
+  async updateProfile(full_name?: string, avatar_url?: string): Promise<CurrentUser> {
+    const res = await apiFetch(`${API_BASE}/auth/profile`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ full_name, avatar_url }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Failed to update profile');
+    if (data.avatar_url && data.avatar_url.startsWith('/')) {
+      data.avatar_url = `${API_BASE}${data.avatar_url}`;
+    }
+    return data;
+  },
+
+  async uploadAvatar(file: File): Promise<CurrentUser> {
+    const formData = new FormData();
+    formData.append('file', file);
+
+    const res = await apiFetch(`${API_BASE}/auth/avatar`, {
+      method: 'POST',
+      body: formData,
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Failed to upload avatar image');
+    if (data.avatar_url && data.avatar_url.startsWith('/')) {
+      data.avatar_url = `${API_BASE}${data.avatar_url}`;
+    }
+    return data;
+  },
+
   async logout(): Promise<void> {
     await apiFetch(`${API_BASE}/auth/logout`, { method: 'POST' });
   },
 
-  async getMe(): Promise<{ id: number; email: string } | null> {
+  async getMe(): Promise<CurrentUser | null> {
     try {
       const res = await apiFetch(`${API_BASE}/auth/me`);
       if (!res.ok) return null;
-      return res.json();
+      const data = await res.json();
+      if (data.avatar_url && data.avatar_url.startsWith('/')) {
+        data.avatar_url = `${API_BASE}${data.avatar_url}`;
+      }
+      return data;
     } catch {
       return null;
     }

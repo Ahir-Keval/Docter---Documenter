@@ -45,7 +45,7 @@ def get_user_by_id(user_id: int) -> Optional[Dict[str, Any]]:
     return dict(row) if row else None
 
 
-def create_user(email: str, password_hash: str) -> Dict[str, Any]:
+def create_user(email: str, password_hash: str, full_name: Optional[str] = None, avatar_url: Optional[str] = None) -> Dict[str, Any]:
     """
     Insert a new user and return the created row.
     Raises ValueError if the email already exists.
@@ -58,12 +58,18 @@ def create_user(email: str, password_hash: str) -> Dict[str, Any]:
             existing = get_user_by_email(normalized_email)
             if existing:
                 raise ValueError(f"Email '{normalized_email}' is already registered.")
-            res = supabase.table("users").insert({
+            user_data = {
                 "email": normalized_email,
                 "password_hash": password_hash,
                 "is_active": True,
                 "created_at": datetime.utcnow().isoformat()
-            }).execute()
+            }
+            if full_name:
+                user_data["full_name"] = full_name
+            if avatar_url:
+                user_data["avatar_url"] = avatar_url
+
+            res = supabase.table("users").insert(user_data).execute()
             return res.data[0]
         except ValueError:
             raise
@@ -74,8 +80,8 @@ def create_user(email: str, password_hash: str) -> Dict[str, Any]:
     cursor = conn.cursor()
     try:
         cursor.execute(
-            "INSERT INTO users (email, password_hash, is_active, created_at) VALUES (?, ?, 1, ?)",
-            (normalized_email, password_hash, datetime.utcnow().isoformat()),
+            "INSERT INTO users (email, password_hash, full_name, avatar_url, is_active, created_at) VALUES (?, ?, ?, ?, 1, ?)",
+            (normalized_email, password_hash, full_name, avatar_url, datetime.utcnow().isoformat()),
         )
         conn.commit()
         user_id = cursor.lastrowid
@@ -84,4 +90,35 @@ def create_user(email: str, password_hash: str) -> Dict[str, Any]:
         raise ValueError(f"Email '{normalized_email}' is already registered.")
     conn.close()
     return get_user_by_id(user_id)
+
+
+def update_user_profile(user_id: int, full_name: Optional[str] = None, avatar_url: Optional[str] = None) -> Dict[str, Any]:
+    """Update full_name and/or avatar_url for a user."""
+    supabase = get_supabase_client()
+    if supabase:
+        try:
+            update_data = {}
+            if full_name is not None:
+                update_data["full_name"] = full_name
+            if avatar_url is not None:
+                update_data["avatar_url"] = avatar_url
+            if update_data:
+                res = supabase.table("users").update(update_data).eq("id", user_id).execute()
+                if res.data:
+                    return res.data[0]
+        except Exception as e:
+            print(f"Supabase error in update_user_profile: {e}")
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    if full_name is not None and avatar_url is not None:
+        cursor.execute("UPDATE users SET full_name = ?, avatar_url = ? WHERE id = ?", (full_name, avatar_url, user_id))
+    elif full_name is not None:
+        cursor.execute("UPDATE users SET full_name = ? WHERE id = ?", (full_name, user_id))
+    elif avatar_url is not None:
+        cursor.execute("UPDATE users SET avatar_url = ? WHERE id = ?", (avatar_url, user_id))
+    conn.commit()
+    conn.close()
+    return get_user_by_id(user_id)
+
 
