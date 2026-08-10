@@ -46,6 +46,18 @@ const RegisterPage: React.FC = () => {
       setCurrentUser({ id: user.id, email: user.email });
       navigate('/');
     } catch (err: any) {
+      // If email is already registered, try logging in with the provided password
+      if (err.message && err.message.toLowerCase().includes('already registered')) {
+        try {
+          const user = await apiClient.login(email, password);
+          setCurrentUser({ id: user.id, email: user.email });
+          navigate('/');
+          return;
+        } catch {
+          setError(`This email is already registered. Please sign in with your password.`);
+          return;
+        }
+      }
       setError(err.message || 'Registration failed');
     } finally {
       setLoading(false);
