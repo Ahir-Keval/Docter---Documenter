@@ -271,7 +271,11 @@ def render_document_preview(doc_path: str, output_dir: str, prefix: str = "forma
 
     if os.path.exists(pdf_path):
         try:
-            import fitz
+            try:
+                import fitz
+            except ImportError:
+                import pymupdf as fitz
+
             doc = fitz.open(pdf_path)
             for i, page_obj in enumerate(doc):
                 pix = page_obj.get_pixmap(dpi=140)
