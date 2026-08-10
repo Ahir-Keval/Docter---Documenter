@@ -225,16 +225,22 @@ def google_login(req: GoogleLoginRequest, response: Response):
         # Generate our own session JWT
         access_token = create_access_token(user_id=user["id"], email=user["email"])
         
-        # Set HttpOnly cookie
-        response.set_cookie(
-            key="access_token",
-            value=access_token,
-            httponly=True,
-            secure=False,  # Set True if using HTTPS
-            samesite="lax",
-            max_age=ACCESS_TOKEN_EXPIRE_HOURS * 3600,
-        )
+        # Set HttpOnly cookie with samesite="none" for cross-domain Vercel/Render authentication
+        try:
+            response.set_cookie(
+                key="access_token",
+                value=access_token,
+                httponly=True,
+                secure=True,
+                samesite="none",
+                max_age=ACCESS_TOKEN_EXPIRE_HOURS * 3600,
+            )
+        except Exception:
+            pass
+
         return {
+            "access_token": access_token,
+            "token_type": "bearer",
             "id": user["id"],
             "email": user["email"],
             "full_name": user.get("full_name"),

@@ -2,11 +2,18 @@ import type { CurrentUser } from '../store/session';
 
 const API_BASE = import.meta.env.VITE_API_BASE ?? (import.meta.env.PROD ? '' : 'http://localhost:8000');
 
-/** Fetch wrapper that always sends credentials (HttpOnly cookie) and redirects on 401 */
+/** Fetch wrapper that sends Authorization header and credentials, handling 401 cleanly */
 async function apiFetch(url: string, options: RequestInit = {}): Promise<Response> {
-  const res = await fetch(url, { ...options, credentials: 'include' });
+  const token = localStorage.getItem('auth_token');
+  const headers = new Headers(options.headers || {});
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
+
+  const res = await fetch(url, { ...options, headers, credentials: 'include' });
   if (res.status === 401) {
     if (window.location.pathname !== '/login' && window.location.pathname !== '/register') {
+      localStorage.removeItem('auth_token');
       window.location.href = '/login';
     }
   }
@@ -27,6 +34,9 @@ async function parseJsonResponse(res: Response): Promise<any> {
   }
   if (!res.ok) {
     throw new Error(data.detail || data.message || `Request failed with status ${res.status}`);
+  }
+  if (data && data.access_token) {
+    localStorage.setItem('auth_token', data.access_token);
   }
   return data;
 }

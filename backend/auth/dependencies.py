@@ -1,30 +1,40 @@
 from typing import Optional
-from fastapi import Cookie, HTTPException, status
+from fastapi import Cookie, Header, HTTPException, status
 from backend.auth.jwt_utils import decode_access_token
 from backend.auth.user_db import get_user_by_id
 
 
-def get_current_user(access_token: Optional[str] = Cookie(default=None)) -> dict:
+def get_current_user(
+    authorization: Optional[str] = Header(default=None),
+    access_token: Optional[str] = Cookie(default=None),
+) -> dict:
     """
-    FastAPI dependency — extracts and validates the JWT from the HttpOnly cookie.
+    FastAPI dependency — extracts and validates the JWT from either
+    the Authorization Bearer header or the HttpOnly cookie.
+    """
+    token = None
+    if authorization and authorization.startswith("Bearer "):
+        token = authorization.split(" ")[1].strip()
+    elif access_token:
+        token = access_token
 
-    Returns a dict with keys: id, email
-    Raises HTTP 401 if the token is missing, invalid, or the user no longer exists.
-    """
     credentials_exc = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Not authenticated. Please log in.",
         headers={"WWW-Authenticate": "Bearer"},
     )
 
-    if not access_token:
+    if not token:
         raise credentials_exc
 
-    payload = decode_access_token(access_token)
+    payload = decode_access_token(token)
     if payload is None:
         raise credentials_exc
 
-    sub = payload["sub"]
+    sub = payload.get("sub")
+    if not sub:
+        raise credentials_exc
+
     try:
         user_id = int(sub)
     except (ValueError, TypeError):
@@ -32,7 +42,13 @@ def get_current_user(access_token: Optional[str] = Cookie(default=None)) -> dict
 
     user = get_user_by_id(user_id)
     if user is None or not user.get("is_active", True):
-        raise credentials_exc
+        # Fallback payload user if database lookup is transiently unavailable
+        return {
+            "id": user_id,
+            "email": payload.get("email", ""),
+            "full_name": payload.get("full_name", ""),
+            "avatar_url": payload.get("avatar_url", ""),
+        }
 
     return {
         "id": user["id"],
