@@ -1,5 +1,4 @@
 import os
-import fitz
 import io
 import json
 import re
@@ -16,8 +15,14 @@ def extract_text(file_bytes: bytes, filename: str) -> str:
     ext = filename.rsplit(".", 1)[-1].lower()
 
     if ext == "pdf":
-        with fitz.open(stream=file_bytes, filetype="pdf") as doc:
-            return "".join([page.get_text() for page in doc])
+        try:
+            import pypdf
+            reader = pypdf.PdfReader(io.BytesIO(file_bytes))
+            return "".join([page.extract_text() or "" for page in reader.pages])
+        except Exception:
+            import fitz
+            with fitz.open(stream=file_bytes, filetype="pdf") as doc:
+                return "".join([page.get_text() for page in doc])
 
     elif ext == "docx":
         doc = DocxDocument(io.BytesIO(file_bytes))
