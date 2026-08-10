@@ -445,6 +445,17 @@ async def customize_style(session_id: str, req: CustomStyleRequest, current_user
         h2_size_pt=req.h2_size_pt,
     )
 
+    try:
+        import json
+        with open(os.path.join(session_dir, "custom_options.json"), "w") as f:
+            json.dump({
+                "accent_color": req.accent_color,
+                "font_family": req.font_family,
+                "heading_font_family": req.heading_font_family
+            }, f)
+    except Exception:
+        pass
+
     plan_items = [
         {"id": "apply_template", "enabled": True},
         {"id": "fix_headings", "enabled": True},
