@@ -289,9 +289,10 @@ export const InteractiveStorytelling: React.FC = () => {
               <button
                 onClick={() => handleSampleClick('report')}
                 className="btn btn-primary"
+                disabled={isUploading}
                 style={{ padding: '0.65rem 1.4rem', fontSize: '0.95rem', gap: '0.5rem' }}
               >
-                <Sparkles size={16} /> Try Sample Document Now
+                <Sparkles size={16} /> {isUploading ? 'Loading...' : 'Try Sample Document Now'}
               </button>
             </div>
           )}

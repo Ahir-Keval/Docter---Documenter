@@ -160,9 +160,17 @@ const HistoryPage: React.FC = () => {
       </div>
 
       {loading ? (
-        <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-muted)' }}>
-          <RefreshCw size={28} className="spin" style={{ margin: '0 auto 1rem' }} />
-          <p>Loading document library...</p>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="card" style={{ padding: '1.25rem 1.5rem', display: 'flex', alignItems: 'center', gap: '1rem' }}>
+              <div style={{ width: 48, height: 48, borderRadius: 'var(--radius-md)', background: 'var(--bg-panel)', animation: 'pulse 1.5s ease-in-out infinite' }} />
+              <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                <div style={{ height: 16, width: '40%', borderRadius: 4, background: 'var(--bg-panel)', animation: 'pulse 1.5s ease-in-out infinite' }} />
+                <div style={{ height: 12, width: '25%', borderRadius: 4, background: 'var(--bg-panel)', animation: 'pulse 1.5s ease-in-out infinite 0.2s' }} />
+              </div>
+              <div style={{ height: 32, width: 80, borderRadius: 'var(--radius-md)', background: 'var(--bg-panel)', animation: 'pulse 1.5s ease-in-out infinite 0.4s' }} />
+            </div>
+          ))}
         </div>
       ) : error ? (
         <div style={{ color: 'var(--error)', backgroundColor: '#FEE2E2', padding: '1rem', borderRadius: 'var(--radius-md)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>

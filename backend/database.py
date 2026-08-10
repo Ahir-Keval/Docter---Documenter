@@ -2,6 +2,7 @@ import os
 import sqlite3
 from datetime import datetime, timedelta
 from typing import List, Dict, Any, Optional
+from backend.supabase_client import get_supabase_client
 
 DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "app.sqlite")
 
@@ -15,10 +16,23 @@ def init_db():
     conn = get_db_connection()
     cursor = conn.cursor()
 
+    # ── Users ──────────────────────────────────────────────────────────────────
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS users (
+        id            INTEGER PRIMARY KEY AUTOINCREMENT,
+        email         TEXT UNIQUE NOT NULL,
+        password_hash TEXT NOT NULL,
+        is_active     BOOLEAN NOT NULL DEFAULT 1,
+        created_at    TEXT NOT NULL
+    )
+    """)
+
+    # ── Documents ─────────────────────────────────────────────────────────────
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS documents (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         session_id TEXT UNIQUE NOT NULL,
+        user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
         filename TEXT NOT NULL,
         file_size INTEGER NOT NULL,
         template_name TEXT DEFAULT 'Native',
@@ -28,10 +42,12 @@ def init_db():
     )
     """)
 
+    # ── Batches ────────────────────────────────────────────────────────────────
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS batches (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         batch_id TEXT UNIQUE NOT NULL,
+        user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
         total_files INTEGER NOT NULL,
         completed_count INTEGER DEFAULT 0,
         status TEXT DEFAULT 'pending',
@@ -50,6 +66,22 @@ def init_db():
     """)
 
     conn.commit()
+
+    # ── Safe migrations for existing databases ─────────────────────────────────
+    # Add user_id column to documents if it doesn't exist yet
+    try:
+        cursor.execute("ALTER TABLE documents ADD COLUMN user_id INTEGER REFERENCES users(id) ON DELETE SET NULL")
+        conn.commit()
+    except Exception:
+        pass  # Column already exists
+
+    # Add user_id column to batches if it doesn't exist yet
+    try:
+        cursor.execute("ALTER TABLE batches ADD COLUMN user_id INTEGER REFERENCES users(id) ON DELETE SET NULL")
+        conn.commit()
+    except Exception:
+        pass  # Column already exists
+
     conn.close()
 
 def save_document_record(
@@ -58,40 +90,57 @@ def save_document_record(
     file_size: int,
     template_name: str = "Native",
     total_changes: int = 0,
-    status: str = "completed"
+    status: str = "completed",
+    user_id: Optional[int] = None,
 ):
     """Inserts or updates a document record in SQLite."""
+    supabase = get_supabase_client()
+    if supabase:
+        try:
+            supabase.table("documents").upsert({
+                "session_id": session_id,
+                "user_id": user_id,
+                "filename": filename,
+                "file_size": file_size,
+                "template_name": template_name,
+                "total_changes": total_changes,
+                "status": status,
+                "created_at": created_at
+            }, on_conflict="session_id").execute()
+            return
+        except Exception as e:
+            print(f"Supabase error in save_document_record: {e}")
+
     conn = get_db_connection()
     cursor = conn.cursor()
-    created_at = datetime.utcnow().isoformat()
 
     cursor.execute("""
-    INSERT INTO documents (session_id, filename, file_size, template_name, total_changes, status, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO documents (session_id, user_id, filename, file_size, template_name, total_changes, status, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(session_id) DO UPDATE SET
         filename=excluded.filename,
         file_size=excluded.file_size,
         template_name=excluded.template_name,
         total_changes=excluded.total_changes,
         status=excluded.status
-    """, (session_id, filename, file_size, template_name, total_changes, status, created_at))
+    """, (session_id, user_id, filename, file_size, template_name, total_changes, status, created_at))
 
     conn.commit()
     conn.close()
 
-def save_batch_record(batch_id: str, total_files: int, status: str = "pending"):
+def save_batch_record(batch_id: str, total_files: int, status: str = "pending", user_id: Optional[int] = None):
     """Inserts or updates a batch record in SQLite."""
     conn = get_db_connection()
     cursor = conn.cursor()
     created_at = datetime.utcnow().isoformat()
 
     cursor.execute("""
-    INSERT INTO batches (batch_id, total_files, completed_count, status, created_at)
-    VALUES (?, ?, 0, ?, ?)
+    INSERT INTO batches (batch_id, user_id, total_files, completed_count, status, created_at)
+    VALUES (?, ?, ?, 0, ?, ?)
     ON CONFLICT(batch_id) DO UPDATE SET
         total_files=excluded.total_files,
         status=excluded.status
-    """, (batch_id, total_files, status, created_at))
+    """, (batch_id, user_id, total_files, status, created_at))
 
     conn.commit()
     conn.close()
@@ -145,32 +194,42 @@ def cleanup_expired_records(days: int = 7) -> Dict[str, int]:
         "expired_batches_deleted": len(expired_batches),
     }
 
-def get_all_history() -> Dict[str, List[Dict[str, Any]]]:
-    """Returns all past single documents and batches sorted by date, after auto-cleaning expired ones."""
+def get_all_history(user_id: int) -> Dict[str, List[Dict[str, Any]]]:
+    """Returns documents and batches for a specific user, after auto-cleaning expired ones."""
     cleanup_expired_records(days=7)
+
+    supabase = get_supabase_client()
+    if supabase:
+        try:
+            docs_res = supabase.table("documents").select("*").eq("user_id", user_id).order("created_at", desc=True).execute()
+            batches_res = supabase.table("batches").select("*").eq("user_id", user_id).order("created_at", desc=True).execute()
+            return {"documents": docs_res.data or [], "batches": batches_res.data or []}
+        except Exception as e:
+            print(f"Supabase error in get_all_history: {e}")
 
     conn = get_db_connection()
     cursor = conn.cursor()
 
-    cursor.execute("SELECT * FROM documents ORDER BY created_at DESC")
+    cursor.execute("SELECT * FROM documents WHERE user_id = ? ORDER BY created_at DESC", (user_id,))
     docs = [dict(row) for row in cursor.fetchall()]
 
-    cursor.execute("SELECT * FROM batches ORDER BY created_at DESC")
+    cursor.execute("SELECT * FROM batches WHERE user_id = ? ORDER BY created_at DESC", (user_id,))
     batches = [dict(row) for row in cursor.fetchall()]
 
     conn.close()
     return {"documents": docs, "batches": batches}
 
-def delete_history_record(record_type: str, record_id: str) -> bool:
-    """Deletes a document or batch record from SQLite."""
+def delete_history_record(record_type: str, record_id: str, user_id: int) -> bool:
+    """Deletes a document or batch record from SQLite, enforcing ownership."""
     conn = get_db_connection()
     cursor = conn.cursor()
 
     if record_type == "document":
-        cursor.execute("DELETE FROM documents WHERE session_id = ?", (record_id,))
+        # Only delete if it belongs to this user
+        cursor.execute("DELETE FROM documents WHERE session_id = ? AND user_id = ?", (record_id, user_id))
         cursor.execute("DELETE FROM document_chats WHERE session_id = ?", (record_id,))
     elif record_type == "batch":
-        cursor.execute("DELETE FROM batches WHERE batch_id = ?", (record_id,))
+        cursor.execute("DELETE FROM batches WHERE batch_id = ? AND user_id = ?", (record_id, user_id))
 
     conn.commit()
     conn.close()

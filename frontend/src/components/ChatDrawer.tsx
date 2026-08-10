@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { MessageSquare, Send, X, Bot, User, Sparkles, RefreshCw, HelpCircle, Trash2 } from 'lucide-react';
+import { Send, X, Bot, User, Sparkles, RefreshCw, HelpCircle, Trash2 } from 'lucide-react';
 import { apiClient } from '../api/client';
 
 import { useAppStore } from '../store/session';

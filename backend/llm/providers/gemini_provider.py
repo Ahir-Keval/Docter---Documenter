@@ -61,5 +61,5 @@ class GeminiProvider(LLMProvider):
             try:
                 res = await client.post(self.url, headers=headers, json=payload, timeout=5.0)
                 return res.status_code == 200
-            except:
+            except Exception:
                 return False

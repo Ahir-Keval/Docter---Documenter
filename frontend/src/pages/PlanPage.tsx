@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, Navigate } from 'react-router-dom';
 import { useAppStore } from '../store/session';
 import { apiClient } from '../api/client';
-import { Check, FileSearch, AlertTriangle, ArrowRight, Zap, ShieldCheck, Activity, Info } from 'lucide-react';
+import { Check, FileSearch, AlertTriangle, ArrowRight, Zap, ShieldCheck, Activity } from 'lucide-react';
 import { motion } from 'framer-motion';
 
 const PlanPage: React.FC = () => {
@@ -136,7 +136,7 @@ const PlanPage: React.FC = () => {
             
             {/* Health Score Card */}
             <div className="card" style={{ textAlign: 'center', padding: '1.5rem' }}>
-              <div style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', tracking: '0.05em', marginBottom: '0.5rem' }}>
+              <div style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.5rem' }}>
                 Document Health Score
               </div>
               <div style={{ fontSize: '3rem', fontWeight: 800, color: healthColor, lineHeight: 1 }}>

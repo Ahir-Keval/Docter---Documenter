@@ -60,15 +60,30 @@ const BatchUploadPage: React.FC = () => {
     setError(null);
 
     try {
-      const res = await apiClient.processBatch(batchId, {
+      // Kick off background processing (returns 202 immediately)
+      await apiClient.processBatch(batchId, {
         template_name: selectedTemplate,
         strict_mode: true,
       });
-      setBatchItems(res.items);
-      setBatchProgress({ completed: res.completed_count, total: res.total_files });
+
+      // Poll for status until completed or errored
+      const poll = async () => {
+        const status = await apiClient.getBatchStatus(batchId);
+        const items: BatchFileItem[] = status.items || [];
+        const completed = items.filter((i: BatchFileItem) => i.status === 'completed').length;
+        setBatchItems(items);
+        setBatchProgress({ completed, total: items.length });
+
+        if (status.status === 'processing') {
+          setTimeout(poll, 2000);
+        } else {
+          setIsBatchProcessing(false);
+        }
+      };
+
+      setTimeout(poll, 1500);
     } catch (err: any) {
       setError(err.message || 'Failed to process batch documents');
-    } finally {
       setIsBatchProcessing(false);
     }
   };

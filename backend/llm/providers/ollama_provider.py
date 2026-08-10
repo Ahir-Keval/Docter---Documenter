@@ -62,5 +62,5 @@ class OllamaProvider(LLMProvider):
             try:
                 res = await client.post(self.url, json=payload, timeout=5.0)
                 return res.status_code == 200
-            except:
+            except Exception:
                 return False

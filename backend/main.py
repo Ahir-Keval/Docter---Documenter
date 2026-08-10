@@ -1,10 +1,10 @@
 import os
 import time
-from fastapi import FastAPI, UploadFile, File, HTTPException, BackgroundTasks, Header
+from fastapi import FastAPI, UploadFile, File, HTTPException, BackgroundTasks, Header, Depends, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from typing import Dict, Any, List, Optional
-from pydantic import BaseModel
+from pydantic import BaseModel, EmailStr
 
 from backend.storage.session import SessionManager
 from backend.parser.models import DocumentModel
@@ -27,30 +27,154 @@ from backend.database import (
     get_all_history,
     delete_history_record,
 )
+from backend.auth.dependencies import get_current_user
+from backend.auth.hashing import hash_password, verify_password
+from backend.auth.jwt_utils import create_access_token, ACCESS_TOKEN_EXPIRE_HOURS
+from backend.auth.user_db import get_user_by_email, create_user
+from google.oauth2 import id_token
+from google.auth.transport import requests as google_requests
+import os
+
+GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "300971481997-4oda866ud8avuj2a1n9buqe8l99c286t.apps.googleusercontent.com")
 
 app = FastAPI(title="AI Document Formatter API", version="0.1.0")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=[
+        os.getenv("FRONTEND_URL", "http://localhost:5173"),
+        "http://localhost:5173",
+        "http://127.0.0.1:5173"
+    ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
+# ── Auth Schemas ────────────────────────────────────────────────────────────
+
+class RegisterRequest(BaseModel):
+    email: EmailStr
+    password: str
+
+class LoginRequest(BaseModel):
+    email: EmailStr
+    password: str
+
+class GoogleLoginRequest(BaseModel):
+    token: str
+
+# ── Auth Endpoints ──────────────────────────────────────────────────────────
+
+@app.post("/auth/register", status_code=201)
+def register(req: RegisterRequest):
+    """Create a new user account."""
+    if len(req.password) < 8:
+        raise HTTPException(status_code=400, detail="Password must be at least 8 characters.")
+    try:
+        user = create_user(req.email, hash_password(req.password))
+    except ValueError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    return {"id": user["id"], "email": user["email"], "message": "Account created successfully."}
+
+
+@app.post("/auth/login")
+def login(req: LoginRequest, response: Response):
+    """Authenticate and set an HttpOnly JWT cookie."""
+    user = get_user_by_email(req.email)
+    if not user or not verify_password(req.password, user["password_hash"]):
+        raise HTTPException(status_code=401, detail="Invalid email or password.")
+    if not user["is_active"]:
+        raise HTTPException(status_code=403, detail="Account is disabled.")
+
+    token = create_access_token(user["id"], user["email"])
+    response.set_cookie(
+        key="access_token",
+        value=token,
+        httponly=True,
+        samesite="lax",
+        max_age=ACCESS_TOKEN_EXPIRE_HOURS * 3600,
+        secure=False,  # Set to True in production behind HTTPS
+    )
+    return {"id": user["id"], "email": user["email"], "message": "Logged in successfully."}
+
+
+@app.post("/auth/logout")
+def logout(response: Response):
+    """Clear the auth cookie."""
+    response.delete_cookie(key="access_token", samesite="lax")
+    return {"message": "Logged out successfully."}
+
+
+@app.get("/auth/me")
+def get_me(user: dict = Depends(get_current_user)):
+    """Return the currently authenticated user based on the HttpOnly cookie."""
+    return {"id": user["id"], "email": user["email"]}
+
+@app.post("/auth/google")
+def google_login(req: GoogleLoginRequest, response: Response):
+    """Log in or register via Google OAuth Token."""
+    try:
+        # Verify the Google JWT token
+        idinfo = id_token.verify_oauth2_token(
+            req.token, google_requests.Request(), GOOGLE_CLIENT_ID
+        )
+        email = idinfo.get("email")
+        if not email:
+            raise HTTPException(status_code=400, detail="Google token has no email.")
+            
+        user = get_user_by_email(email)
+        if not user:
+            # Auto-register new users from Google
+            try:
+                user = create_user(email, "*OAUTH*")
+            except ValueError as e:
+                raise HTTPException(status_code=400, detail=str(e))
+                
+        # Generate our own session JWT
+        access_token = create_access_token(user_id=user["id"], email=user["email"])
+        
+        # Set HttpOnly cookie
+        response.set_cookie(
+            key="access_token",
+            value=access_token,
+            httponly=True,
+            secure=False,  # Set True if using HTTPS
+            samesite="lax",
+            max_age=ACCESS_TOKEN_EXPIRE_HOURS * 3600,
+        )
+        return {"id": user["id"], "email": user["email"]}
+        
+    except ValueError as e:
+        # Invalid token
+        raise HTTPException(status_code=401, detail="Invalid Google token.")
+
+
 @app.post("/upload")
-async def upload_document(file: UploadFile = File(...)):
+async def upload_document(
+    file: UploadFile = File(...),
+    current_user: dict = Depends(get_current_user),
+):
     """Accept .docx, store in session temp dir, return session_id"""
     if not file.filename.endswith(".docx"):
         raise HTTPException(status_code=400, detail="Only .docx files are supported")
-        
+
     session_id = SessionManager.create_session()
     doc_path = await SessionManager.save_upload(session_id, file)
-    save_document_record(session_id, file.filename, os.path.getsize(doc_path), status="uploaded")
+    save_document_record(
+        session_id, file.filename, os.path.getsize(doc_path),
+        status="uploaded", user_id=current_user["id"]
+    )
     return {"session_id": session_id, "filename": file.filename}
 
 @app.post("/analyze/{session_id}")
-async def analyze_document(session_id: str, provider_type: str = "groq", api_key: str = "", model: str = ""):
+async def analyze_document(
+    session_id: str,
+    provider_type: str = "groq",
+    api_key: str = "",
+    model: str = "",
+    current_user: dict = Depends(get_current_user),
+):
     """Parse + classify -> return DocumentModel + FormattingPlan"""
     session_dir = SessionManager.get_session_dir(session_id)
     doc_path = os.path.join(session_dir, "original.docx")
@@ -131,15 +255,16 @@ async def approve_plan(
     plan: Dict[str, Any],
     template_name: str = "Business Report",
     strict_mode: bool = False,
+    current_user: dict = Depends(get_current_user),
 ):
     """Accept approved plan, run formatting pipeline."""
     session_dir = SessionManager.get_session_dir(session_id)
     doc_path = os.path.join(session_dir, "original.docx")
     out_path = os.path.join(session_dir, "formatted.docx")
-    
+
     if not os.path.exists(doc_path):
         raise HTTPException(status_code=404, detail="Session or document not found")
-        
+
     # Load from cache to preserve LLM classifications
     model_path = os.path.join(session_dir, "document_model.json")
     if os.path.exists(model_path):
@@ -156,17 +281,17 @@ async def approve_plan(
         for item in plan_items
     )
     effective_strict = strict_mode or has_strict_item
-    
+
     run_formatting_pipeline(
-        input_path=doc_path, 
-        output_path=out_path, 
-        document_model=document_model, 
-        plan=plan, 
+        input_path=doc_path,
+        output_path=out_path,
+        document_model=document_model,
+        plan=plan,
         template_name=template_name,
         strict_mode=effective_strict,
         session_dir=session_dir,
     )
-    
+
     changes = load_changes(session_dir)
     save_document_record(
         session_id=session_id,
@@ -174,9 +299,10 @@ async def approve_plan(
         file_size=os.path.getsize(out_path) if os.path.exists(out_path) else 0,
         template_name=template_name,
         total_changes=len(changes),
-        status="completed"
+        status="completed",
+        user_id=current_user["id"],
     )
-    
+
     return {"status": "success", "session_id": session_id, "file_ready": True}
 
 
@@ -194,7 +320,7 @@ class CustomStyleRequest(BaseModel):
 
 
 @app.post("/customize/{session_id}")
-async def customize_style(session_id: str, req: CustomStyleRequest):
+async def customize_style(session_id: str, req: CustomStyleRequest, current_user: dict = Depends(get_current_user)):
     """Re-formats the document with custom user style overrides and updates previews."""
     session_dir = SessionManager.get_session_dir(session_id)
     doc_path = os.path.join(session_dir, "original.docx")
@@ -259,7 +385,7 @@ async def customize_style(session_id: str, req: CustomStyleRequest):
     return {"status": "success", "session_id": session_id, "file_ready": True}
 
 @app.get("/preview/{session_id}/{page}")
-async def get_preview(session_id: str, page: int, mode: str = "formatted"):
+async def get_preview(session_id: str, page: int, mode: str = "formatted", current_user: dict = Depends(get_current_user)):
     """Return PNG preview image for a page (mode: 'formatted' or 'original')"""
     session_dir = SessionManager.get_session_dir(session_id)
     target_filename = "original.docx" if mode == "original" else "formatted.docx"
@@ -297,7 +423,7 @@ async def get_preview(session_id: str, page: int, mode: str = "formatted"):
     }
 
 @app.get("/download/{session_id}")
-async def download_document(session_id: str):
+async def download_document(session_id: str, current_user: dict = Depends(get_current_user)):
     """Stream the formatted .docx"""
     session_dir = SessionManager.get_session_dir(session_id)
     formatted_path = os.path.join(session_dir, "formatted.docx")
@@ -312,7 +438,7 @@ async def download_document(session_id: str):
     )
 
 @app.get("/download-pdf/{session_id}")
-async def download_pdf_document(session_id: str):
+async def download_pdf_document(session_id: str, current_user: dict = Depends(get_current_user)):
     """Stream the formatted PDF version"""
     from backend.exporter.converter import convert_docx_to_pdf
     session_dir = SessionManager.get_session_dir(session_id)
@@ -334,7 +460,7 @@ async def download_pdf_document(session_id: str):
     )
 
 @app.get("/report/{session_id}")
-async def get_report(session_id: str):
+async def get_report(session_id: str, current_user: dict = Depends(get_current_user)):
     """Return FormattingSummary JSON with changes list."""
     session_dir = SessionManager.get_session_dir(session_id)
     doc_path = os.path.join(session_dir, "original.docx")
@@ -354,8 +480,9 @@ async def get_report(session_id: str):
     try:
         with open(os.path.join(session_dir, "timing.txt"), "r") as f:
             timing = float(f.read())
-    except:
+    except Exception:
         pass
+
         
     summary = generate_summary(document_model, elapsed_time_s=timing)
 
@@ -405,7 +532,10 @@ class BatchProcessRequest(BaseModel):
 
 
 @app.post("/batch/upload")
-async def upload_batch_files(files: List[UploadFile] = File(...)):
+async def upload_batch_files(
+    files: List[UploadFile] = File(...),
+    current_user: dict = Depends(get_current_user),
+):
     """Upload multiple .docx files for batch formatting."""
     if not files:
         raise HTTPException(status_code=400, detail="No files provided")
@@ -417,7 +547,7 @@ async def upload_batch_files(files: List[UploadFile] = File(...)):
     from backend.storage.batch import BatchManager
     batch_id = BatchManager.create_batch()
     items = await BatchManager.save_batch_uploads(batch_id, files)
-    save_batch_record(batch_id, len(items), status="ready")
+    save_batch_record(batch_id, len(items), status="ready", user_id=current_user["id"])
 
     return {
         "status": "success",
@@ -427,9 +557,65 @@ async def upload_batch_files(files: List[UploadFile] = File(...)):
     }
 
 
-@app.post("/batch/process/{batch_id}")
-async def process_batch(batch_id: str, req: BatchProcessRequest):
-    """Process all documents in a batch session with specified template / custom styles."""
+def _run_batch_job(
+    batch_id: str,
+    items: list,
+    metadata: dict,
+    plan: dict,
+    template_name: str,
+    strict_mode: bool,
+    custom_template,
+):
+    """Background worker: processes all documents in a batch sequentially."""
+    from backend.storage.batch import BatchManager
+
+    completed_count = 0
+    for item in items:
+        session_id = item["session_id"]
+        session_dir = SessionManager.get_session_dir(session_id)
+        doc_path = os.path.join(session_dir, "original.docx")
+        out_path = os.path.join(session_dir, "formatted.docx")
+
+        item["status"] = "processing"
+        BatchManager.update_batch_metadata(batch_id, metadata)
+
+        try:
+            document_model = extract_document(doc_path)
+            document_model.elements = classify_elements(document_model.elements)
+
+            run_formatting_pipeline(
+                input_path=doc_path,
+                output_path=out_path,
+                document_model=document_model,
+                plan=plan,
+                template_name=template_name,
+                strict_mode=strict_mode,
+                session_dir=session_dir,
+                custom_template=custom_template,
+            )
+
+            render_document_preview(out_path, session_dir, prefix="formatted_page", force_rerender=True)
+
+            changes = load_changes(session_dir)
+            item["status"] = "completed"
+            item["changes_count"] = len(changes)
+            completed_count += 1
+
+        except Exception as e:
+            item["status"] = "error"
+            item["error"] = str(e)
+
+        metadata["completed_count"] = completed_count
+        BatchManager.update_batch_metadata(batch_id, metadata)
+
+    metadata["status"] = "completed"
+    BatchManager.update_batch_metadata(batch_id, metadata)
+    update_batch_record(batch_id, completed_count, "completed")
+
+
+@app.post("/batch/process/{batch_id}", status_code=202)
+async def process_batch(batch_id: str, req: BatchProcessRequest, background_tasks: BackgroundTasks, current_user: dict = Depends(get_current_user)):
+    """Kick off batch processing in the background. Poll /batch/status/{batch_id} for progress."""
     from backend.storage.batch import BatchManager
     from backend.templates import build_custom_template
 
@@ -437,8 +623,17 @@ async def process_batch(batch_id: str, req: BatchProcessRequest):
     if not metadata:
         raise HTTPException(status_code=404, detail="Batch session not found")
 
+    # Guard against double-processing
+    if metadata.get("status") in ("processing", "completed"):
+        return {
+            "status": metadata["status"],
+            "batch_id": batch_id,
+            "message": "Batch is already being processed or has completed.",
+        }
+
     items = metadata.get("items", [])
     metadata["status"] = "processing"
+    metadata["completed_count"] = 0
     BatchManager.update_batch_metadata(batch_id, metadata)
 
     if req.font_family or req.body_font_size_pt or req.accent_color:
@@ -465,60 +660,27 @@ async def process_batch(batch_id: str, req: BatchProcessRequest):
         ]
     }
 
-    completed_count = 0
-    for item in items:
-        session_id = item["session_id"]
-        session_dir = SessionManager.get_session_dir(session_id)
-        doc_path = os.path.join(session_dir, "original.docx")
-        out_path = os.path.join(session_dir, "formatted.docx")
-
-        item["status"] = "processing"
-        BatchManager.update_batch_metadata(batch_id, metadata)
-
-        try:
-            document_model = extract_document(doc_path)
-            document_model.elements = classify_elements(document_model.elements)
-
-            run_formatting_pipeline(
-                input_path=doc_path,
-                output_path=out_path,
-                document_model=document_model,
-                plan=plan,
-                template_name=template_name,
-                strict_mode=req.strict_mode,
-                session_dir=session_dir,
-                custom_template=custom_template,
-            )
-
-            render_document_preview(out_path, session_dir, prefix="formatted_page", force_rerender=True)
-
-            changes = load_changes(session_dir)
-            item["status"] = "completed"
-            item["changes_count"] = len(changes)
-            completed_count += 1
-
-        except Exception as e:
-            item["status"] = "error"
-            item["error"] = str(e)
-
-        metadata["completed_count"] = completed_count
-        BatchManager.update_batch_metadata(batch_id, metadata)
-
-    metadata["status"] = "completed"
-    BatchManager.update_batch_metadata(batch_id, metadata)
-    update_batch_record(batch_id, completed_count, "completed")
+    background_tasks.add_task(
+        _run_batch_job,
+        batch_id=batch_id,
+        items=items,
+        metadata=metadata,
+        plan=plan,
+        template_name=template_name,
+        strict_mode=req.strict_mode,
+        custom_template=custom_template,
+    )
 
     return {
-        "status": "success",
+        "status": "processing",
         "batch_id": batch_id,
         "total_files": len(items),
-        "completed_count": completed_count,
-        "items": items
+        "message": "Batch processing started in background. Poll /batch/status/{batch_id} for updates.",
     }
 
 
 @app.get("/batch/status/{batch_id}")
-async def get_batch_status(batch_id: str):
+async def get_batch_status(batch_id: str, current_user: dict = Depends(get_current_user)):
     """Return status and items metadata for a batch."""
     from backend.storage.batch import BatchManager
     metadata = BatchManager.get_batch_metadata(batch_id)
@@ -528,7 +690,7 @@ async def get_batch_status(batch_id: str):
 
 
 @app.get("/batch/download-zip/{batch_id}")
-async def download_batch_zip(batch_id: str):
+async def download_batch_zip(batch_id: str, current_user: dict = Depends(get_current_user)):
     """Download a .zip package of all formatted documents in the batch."""
     from backend.storage.batch import BatchManager
     zip_path = BatchManager.create_batch_zip(batch_id)
@@ -543,15 +705,15 @@ async def download_batch_zip(batch_id: str):
 
 
 @app.get("/history")
-async def get_history():
-    """Return past document and batch history from SQLite database."""
-    return get_all_history()
+async def get_history(current_user: dict = Depends(get_current_user)):
+    """Return this user's document and batch history from SQLite database."""
+    return get_all_history(user_id=current_user["id"])
 
 
 @app.delete("/history/{record_type}/{record_id}")
-async def delete_history(record_type: str, record_id: str):
-    """Delete a document or batch from SQLite database and session files."""
-    delete_history_record(record_type, record_id)
+async def delete_history(record_type: str, record_id: str, current_user: dict = Depends(get_current_user)):
+    """Delete a document or batch that belongs to the current user."""
+    delete_history_record(record_type, record_id, user_id=current_user["id"])
     if record_type == "document":
         SessionManager.cleanup_session(record_id)
     return {"status": "success", "message": "Record deleted"}
@@ -563,14 +725,14 @@ class QuestionRequest(BaseModel):
 
 
 @app.post("/documents/{session_id}/ask")
-async def ask_question_endpoint(session_id: str, req: QuestionRequest, x_api_key: Optional[str] = Header(None)):
+async def ask_question_endpoint(session_id: str, req: QuestionRequest, x_api_key: Optional[str] = Header(None), current_user: dict = Depends(get_current_user)):
     """Stream AI Q&A answer using Groq API + Pinecone vector search."""
     from backend.rag.service import RAGService
     return RAGService.ask_question(session_id, req.question, req.history or [], api_key=x_api_key)
 
 
 @app.post("/documents/{session_id}/index")
-async def index_document_endpoint(session_id: str, background_tasks: BackgroundTasks):
+async def index_document_endpoint(session_id: str, background_tasks: BackgroundTasks, current_user: dict = Depends(get_current_user)):
     """Index document text into Pinecone vector store in background."""
     from backend.rag.service import RAGService
     background_tasks.add_task(RAGService.process_and_index_document, session_id)
@@ -578,14 +740,14 @@ async def index_document_endpoint(session_id: str, background_tasks: BackgroundT
 
 
 @app.get("/documents/{session_id}/chats")
-async def get_chats_endpoint(session_id: str):
+async def get_chats_endpoint(session_id: str, current_user: dict = Depends(get_current_user)):
     """Retrieve saved Q&A chat history for a session."""
     from backend.database import get_chat_history
     return get_chat_history(session_id)
 
 
 @app.delete("/documents/{session_id}/chats")
-async def clear_chats_endpoint(session_id: str):
+async def clear_chats_endpoint(session_id: str, current_user: dict = Depends(get_current_user)):
     """Clear saved Q&A chat history for a session."""
     from backend.database import clear_chat_history
     clear_chat_history(session_id)
@@ -593,7 +755,7 @@ async def clear_chats_endpoint(session_id: str):
 
 
 @app.post("/sample/{sample_type}")
-async def create_sample_session(sample_type: str):
+async def create_sample_session(sample_type: str, current_user: dict = Depends(get_current_user)):
     """Generates a sample document session for 1-click testing."""
     from docx import Document
     import uuid
@@ -630,7 +792,7 @@ async def create_sample_session(sample_type: str):
         doc.add_paragraph("This study evaluates the effectiveness of transformer architectures in identifying structural elements within unstructured text.")
 
     doc.save(doc_path)
-    save_document_record(session_id, filename, os.path.getsize(doc_path), "Native", 0, "uploaded")
+    save_document_record(session_id, filename, os.path.getsize(doc_path), "Native", 0, "uploaded", user_id=current_user["id"])
     return {"session_id": session_id, "filename": filename}
 
 
@@ -640,7 +802,7 @@ class RewriteRequest(BaseModel):
 
 
 @app.post("/documents/{session_id}/rewrite")
-async def rewrite_paragraph_endpoint(session_id: str, req: RewriteRequest, x_api_key: Optional[str] = Header(None)):
+async def rewrite_paragraph_endpoint(session_id: str, req: RewriteRequest, x_api_key: Optional[str] = Header(None), current_user: dict = Depends(get_current_user)):
     """Rewrites paragraph text according to selected tone using Groq API."""
     import groq
     from backend.rag.config import rag_settings
@@ -671,7 +833,7 @@ async def rewrite_paragraph_endpoint(session_id: str, req: RewriteRequest, x_api
 
 
 @app.get("/documents/{session_id}/layout-inspect")
-async def inspect_layout_endpoint(session_id: str):
+async def inspect_layout_endpoint(session_id: str, current_user: dict = Depends(get_current_user)):
     """Inspects document layout boundaries, page counts, and orphan/widow risks."""
     from docx import Document
     session_dir = SessionManager.get_session_dir(session_id)
@@ -707,7 +869,7 @@ async def inspect_layout_endpoint(session_id: str):
 
 
 @app.post("/documents/{session_id}/fix-layout-breaks")
-async def fix_layout_breaks_endpoint(session_id: str):
+async def fix_layout_breaks_endpoint(session_id: str, current_user: dict = Depends(get_current_user)):
     """Enforces keep_with_next and widow_control across all headings and paragraphs."""
     from docx import Document
     session_dir = SessionManager.get_session_dir(session_id)
@@ -741,7 +903,7 @@ async def fix_layout_breaks_endpoint(session_id: str):
 
 
 @app.get("/documents/{session_id}/paragraphs")
-async def get_document_paragraphs(session_id: str):
+async def get_document_paragraphs(session_id: str, current_user: dict = Depends(get_current_user)):
     """Returns list of text paragraphs from original/formatted document for interactive preview selection."""
     from docx import Document
     session_dir = SessionManager.get_session_dir(session_id)
@@ -773,7 +935,7 @@ class DocumentRewriteRequest(BaseModel):
 
 
 @app.post("/documents/{session_id}/rewrite-document")
-async def rewrite_whole_document_endpoint(session_id: str, req: DocumentRewriteRequest, x_api_key: Optional[str] = Header(None)):
+async def rewrite_whole_document_endpoint(session_id: str, req: DocumentRewriteRequest, x_api_key: Optional[str] = Header(None), current_user: dict = Depends(get_current_user)):
     """Rewrites body paragraphs across the ENTIRE document according to selected tone using Groq API."""
     import groq
     from docx import Document
@@ -836,4 +998,5 @@ async def rewrite_whole_document_endpoint(session_id: str, req: DocumentRewriteR
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)
+    port = int(os.getenv("PORT", "8000"))
+    uvicorn.run("backend.main:app", host="0.0.0.0", port=port, reload=True)

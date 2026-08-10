@@ -18,6 +18,12 @@ const SettingsPage: React.FC = () => {
 
   const handleSave = () => {
     setSettings(provider, apiKey);
+    // Mirror Groq key to localStorage so the RAG chat/rewrite endpoints pick it up
+    if (provider === 'groq' && apiKey) {
+      localStorage.setItem('groq_api_key', apiKey);
+    } else {
+      localStorage.removeItem('groq_api_key');
+    }
     navigate(-1);
   };
 

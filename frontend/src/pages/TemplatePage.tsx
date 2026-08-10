@@ -1,7 +1,7 @@
 import React from 'react';
 import { useNavigate, Navigate } from 'react-router-dom';
 import { useAppStore } from '../store/session';
-import { CheckCircle2, Code, FileDigit, FileText, Sparkles, Briefcase, GraduationCap, BookOpen, Zap } from 'lucide-react';
+import { CheckCircle2, Code, FileText, Sparkles, Briefcase, GraduationCap, BookOpen, Zap } from 'lucide-react';
 import { motion } from 'framer-motion';
 
 const templates = [

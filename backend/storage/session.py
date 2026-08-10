@@ -4,6 +4,8 @@ import shutil
 import aiofiles
 from fastapi import UploadFile
 
+from backend.storage.cloud_storage import CloudStorageManager
+
 BASE_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "sessions")
 
 class SessionManager:
@@ -27,6 +29,9 @@ class SessionManager:
             content = await file.read()
             await out_file.write(content)
             
+        # Sync to cloud storage if enabled
+        CloudStorageManager.upload_file(file_path, f"{session_id}/original.docx")
+            
         return file_path
         
     @staticmethod
@@ -34,6 +39,8 @@ class SessionManager:
         session_dir = SessionManager.get_session_dir(session_id)
         if os.path.exists(session_dir):
             shutil.rmtree(session_dir)
+        # Delete from cloud storage if enabled
+        CloudStorageManager.delete_session_files(session_id)
 
 # Ensure base dir exists
 os.makedirs(BASE_DIR, exist_ok=True)

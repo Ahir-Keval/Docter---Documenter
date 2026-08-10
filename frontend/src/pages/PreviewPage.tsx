@@ -45,18 +45,17 @@ const PreviewPage: React.FC = () => {
 
   // Option 1: AI Tone & Clarity Rewriter State
   const [showRewriterModal, setShowRewriterModal] = useState(false);
-  const [rewriteText, setRewriteText] = useState('');
   const [rewriteMode, setRewriteMode] = useState<'executive' | 'simplify' | 'shorten' | 'grammar'>('executive');
-  const [rewrittenResult, setRewrittenResult] = useState('');
   const [isRewriting, setIsRewriting] = useState(false);
-  const [docParagraphs, setDocParagraphs] = useState<Array<{ id: number; text: string; is_heading: boolean; style: string }>>([]);
 
-  useEffect(() => {
-    if (!sessionId) return;
-    apiClient.getDocumentParagraphs(sessionId).then(res => {
-      if (res.paragraphs) setDocParagraphs(res.paragraphs);
-    }).catch(() => {});
-  }, [sessionId]);
+  // Toast notification state
+  const [toast, setToast] = useState<{ msg: string; type: 'success' | 'error' } | null>(null);
+  const showToast = (msg: string, type: 'success' | 'error' = 'success') => {
+    setToast({ msg, type });
+    setTimeout(() => setToast(null), 4000);
+  };
+
+
 
   // Option 4: Page Break & Layout Inspector State
   const [showLayoutModal, setShowLayoutModal] = useState(false);
@@ -71,9 +70,9 @@ const PreviewPage: React.FC = () => {
       const res = await apiClient.rewriteWholeDocument(sessionId, rewriteMode);
       fetchFormatted();
       setShowRewriterModal(false);
-      alert(`Success! ${res.message}`);
+      showToast(`✅ ${res.message}`, 'success');
     } catch (err: any) {
-      alert('Failed to rewrite document: ' + err.message);
+      showToast('Failed to rewrite document: ' + err.message, 'error');
     } finally {
       setIsRewriting(false);
     }
@@ -87,7 +86,7 @@ const PreviewPage: React.FC = () => {
       const data = await apiClient.inspectLayout(sessionId);
       setLayoutData(data);
     } catch (err: any) {
-      alert('Failed to inspect layout: ' + err.message);
+      showToast('Failed to inspect layout: ' + err.message, 'error');
     } finally {
       setInspectingLayout(false);
     }
@@ -101,9 +100,9 @@ const PreviewPage: React.FC = () => {
       fetchFormatted();
       const updatedData = await apiClient.inspectLayout(sessionId);
       setLayoutData(updatedData);
-      alert('Fixed all heading page breaks & widow controls successfully!');
+      showToast('✅ Fixed all heading page breaks & widow controls!', 'success');
     } catch (err: any) {
-      alert('Failed to fix layout breaks: ' + err.message);
+      showToast('Failed to fix layout breaks: ' + err.message, 'error');
     } finally {
       setFixingLayout(false);
     }
@@ -231,6 +230,21 @@ const PreviewPage: React.FC = () => {
 
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ display: 'flex', height: 'calc(100vh - 64px)', gap: 0, overflow: 'hidden', backgroundColor: 'var(--bg-main)' }}>
+
+      {/* ── Toast Notification ── */}
+      {toast && (
+        <div style={{
+          position: 'fixed', bottom: '2rem', right: '2rem', zIndex: 9999,
+          padding: '0.875rem 1.25rem', borderRadius: 'var(--radius-md)',
+          backgroundColor: toast.type === 'success' ? '#064E3B' : '#7F1D1D',
+          color: 'white', fontSize: '0.9rem', fontWeight: 500,
+          boxShadow: '0 8px 24px rgba(0,0,0,0.25)',
+          display: 'flex', alignItems: 'center', gap: '0.5rem',
+          maxWidth: '380px', animation: 'fadeInUp 0.25s ease'
+        }}>
+          {toast.msg}
+        </div>
+      )}
 
       {/* ═══════════════════════════════════════ LEFT SIDEBAR ═══════════════════════════════════════ */}
       <div style={{

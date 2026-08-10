@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Sparkles, ShieldCheck, Cpu, Layers, CheckCircle2, Zap, ArrowLeft, Heart, Globe, Users } from 'lucide-react';
+import { Sparkles, ShieldCheck, Cpu, CheckCircle2, ArrowLeft, Heart } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
 const AboutPage: React.FC = () => {

@@ -1,4 +1,17 @@
-const API_BASE = 'http://localhost:8000';
+const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8000';
+
+/** Fetch wrapper that always sends credentials (HttpOnly cookie) and redirects on 401 */
+async function apiFetch(url: string, options: RequestInit = {}): Promise<Response> {
+  const res = await fetch(url, { ...options, credentials: 'include' });
+  if (res.status === 401) {
+    // Token expired or missing — bounce to login
+    if (window.location.pathname !== '/login' && window.location.pathname !== '/register') {
+      window.location.href = '/login';
+    }
+  }
+  return res;
+}
+
 
 export interface FormattingPlanItem {
   id: string;
@@ -62,24 +75,73 @@ export interface SummaryReport {
 }
 
 export const apiClient = {
+  // ── Auth ──────────────────────────────────────────────────────────────
+  async register(email: string, password: string): Promise<{ id: number; email: string; message: string }> {
+    const res = await apiFetch(`${API_BASE}/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Registration failed');
+    return data;
+  },
+
+  async login(email: string, password: string): Promise<{ id: number; email: string }> {
+    const res = await apiFetch(`${API_BASE}/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Login failed');
+    return data;
+  },
+
+  async loginWithGoogle(token: string): Promise<{ id: number; email: string }> {
+    const res = await apiFetch(`${API_BASE}/auth/google`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Google Login failed');
+    return data;
+  },
+
+  async logout(): Promise<void> {
+    await apiFetch(`${API_BASE}/auth/logout`, { method: 'POST' });
+  },
+
+  async getMe(): Promise<{ id: number; email: string } | null> {
+    try {
+      const res = await apiFetch(`${API_BASE}/auth/me`);
+      if (!res.ok) return null;
+      return res.json();
+    } catch {
+      return null;
+    }
+  },
+
+  // ── Documents ───────────────────────────────────────────────────────
   async uploadDocument(file: File): Promise<{session_id: string, filename: string}> {
     const formData = new FormData();
     formData.append('file', file);
-    
-    const res = await fetch(`${API_BASE}/upload`, {
+
+    const res = await apiFetch(`${API_BASE}/upload`, {
       method: 'POST',
       body: formData,
     });
     if (!res.ok) throw new Error('Upload failed');
     return res.json();
   },
-  
+
   async analyzeDocument(sessionId: string, provider: string, apiKey: string): Promise<AnalyzeResponse> {
     const params = new URLSearchParams();
     if (provider) params.append('provider_type', provider);
     if (apiKey) params.append('api_key', apiKey);
-    
-    const res = await fetch(`${API_BASE}/analyze/${sessionId}?${params.toString()}`, {
+
+    const res = await apiFetch(`${API_BASE}/analyze/${sessionId}?${params.toString()}`, {
       method: 'POST',
     });
     if (!res.ok) throw new Error('Analysis failed');
@@ -96,7 +158,7 @@ export const apiClient = {
     if (templateName) params.append('template_name', templateName);
     if (strictMode) params.append('strict_mode', 'true');
     
-    const res = await fetch(`${API_BASE}/approve/${sessionId}?${params.toString()}`, {
+    const res = await apiFetch(`${API_BASE}/approve/${sessionId}?${params.toString()}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(plan),
@@ -113,7 +175,7 @@ export const apiClient = {
     max_total_pages?: number;
     mode?: string;
   }> {
-    const res = await fetch(`${API_BASE}/preview/${sessionId}/${page}?mode=${mode}`);
+    const res = await apiFetch(`${API_BASE}/preview/${sessionId}/${page}?mode=${mode}`);
     if (!res.ok) throw new Error('Preview failed');
     return res.json();
   },
@@ -130,7 +192,7 @@ export const apiClient = {
     auto_number_headings?: boolean;
     add_toc?: boolean;
   }): Promise<{status: string, session_id: string}> {
-    const res = await fetch(`${API_BASE}/customize/${sessionId}`, {
+    const res = await apiFetch(`${API_BASE}/customize/${sessionId}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(params),
@@ -163,7 +225,7 @@ export const apiClient = {
     const formData = new FormData();
     files.forEach((file) => formData.append('files', file));
 
-    const res = await fetch(`${API_BASE}/batch/upload`, {
+    const res = await apiFetch(`${API_BASE}/batch/upload`, {
       method: 'POST',
       body: formData,
     });
@@ -182,7 +244,7 @@ export const apiClient = {
     margin_inches?: number;
     accent_color?: string;
   }): Promise<any> {
-    const res = await fetch(`${API_BASE}/batch/process/${batchId}`, {
+    const res = await apiFetch(`${API_BASE}/batch/process/${batchId}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(options),
@@ -192,7 +254,7 @@ export const apiClient = {
   },
 
   async getBatchStatus(batchId: string): Promise<any> {
-    const res = await fetch(`${API_BASE}/batch/status/${batchId}`);
+    const res = await apiFetch(`${API_BASE}/batch/status/${batchId}`);
     if (!res.ok) throw new Error('Failed to fetch batch status');
     return res.json();
   },
@@ -221,13 +283,13 @@ export const apiClient = {
       created_at: string;
     }>;
   }> {
-    const res = await fetch(`${API_BASE}/history`);
+    const res = await apiFetch(`${API_BASE}/history`);
     if (!res.ok) throw new Error('Failed to fetch history');
     return res.json();
   },
 
   async deleteHistory(recordType: 'document' | 'batch', recordId: string): Promise<any> {
-    const res = await fetch(`${API_BASE}/history/${recordType}/${recordId}`, {
+    const res = await apiFetch(`${API_BASE}/history/${recordType}/${recordId}`, {
       method: 'DELETE',
     });
     if (!res.ok) throw new Error('Failed to delete history record');
@@ -235,7 +297,7 @@ export const apiClient = {
   },
 
   async indexDocument(sessionId: string): Promise<any> {
-    const res = await fetch(`${API_BASE}/documents/${sessionId}/index`, {
+    const res = await apiFetch(`${API_BASE}/documents/${sessionId}/index`, {
       method: 'POST',
     });
     if (!res.ok) throw new Error('Failed to start document indexing');
@@ -252,7 +314,7 @@ export const apiClient = {
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     if (apiKey) headers['X-API-Key'] = apiKey;
 
-    const res = await fetch(`${API_BASE}/documents/${sessionId}/ask`, {
+    const res = await apiFetch(`${API_BASE}/documents/${sessionId}/ask`, {
       method: 'POST',
       headers,
       body: JSON.stringify({ question, history }),
@@ -272,13 +334,13 @@ export const apiClient = {
   },
 
   async getChatHistory(sessionId: string): Promise<Array<{ role: 'user' | 'assistant'; content: string }>> {
-    const res = await fetch(`${API_BASE}/documents/${sessionId}/chats`);
+    const res = await apiFetch(`${API_BASE}/documents/${sessionId}/chats`);
     if (!res.ok) return [];
     return res.json();
   },
 
   async clearChatHistory(sessionId: string): Promise<any> {
-    const res = await fetch(`${API_BASE}/documents/${sessionId}/chats`, {
+    const res = await apiFetch(`${API_BASE}/documents/${sessionId}/chats`, {
       method: 'DELETE',
     });
     if (!res.ok) throw new Error('Failed to clear chat history');
@@ -286,17 +348,17 @@ export const apiClient = {
   },
 
   async createSampleSession(sampleType: string): Promise<{ session_id: string; filename: string }> {
-    const res = await fetch(`${API_BASE}/sample/${sampleType}`, { method: 'POST' });
+    const res = await apiFetch(`${API_BASE}/sample/${sampleType}`, { method: 'POST' });
     if (!res.ok) throw new Error('Failed to create sample document');
     return res.json();
   },
 
-  async rewriteParagraph(sessionId: string, text: string, mode: string): Promise<{ status: string; rewritten_text: str }> {
+  async rewriteParagraph(sessionId: string, text: string, mode: string): Promise<{ status: string; rewritten_text: string }> {
     const customApiKey = localStorage.getItem('groq_api_key');
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     if (customApiKey) headers['X-API-Key'] = customApiKey;
 
-    const res = await fetch(`${API_BASE}/documents/${sessionId}/rewrite`, {
+    const res = await apiFetch(`${API_BASE}/documents/${sessionId}/rewrite`, {
       method: 'POST',
       headers,
       body: JSON.stringify({ text, mode }),
@@ -306,19 +368,19 @@ export const apiClient = {
   },
 
   async inspectLayout(sessionId: string): Promise<{ total_paragraphs: number; heading_count: number; headings_without_keep_with_next: number; orphan_line_risks: number; estimated_pages: number }> {
-    const res = await fetch(`${API_BASE}/documents/${sessionId}/layout-inspect`);
+    const res = await apiFetch(`${API_BASE}/documents/${sessionId}/layout-inspect`);
     if (!res.ok) throw new Error('Failed to inspect document layout');
     return res.json();
   },
 
   async fixLayoutBreaks(sessionId: string): Promise<{ status: string; fixed_count: number; message: string }> {
-    const res = await fetch(`${API_BASE}/documents/${sessionId}/fix-layout-breaks`, { method: 'POST' });
+    const res = await apiFetch(`${API_BASE}/documents/${sessionId}/fix-layout-breaks`, { method: 'POST' });
     if (!res.ok) throw new Error('Failed to fix layout breaks');
     return res.json();
   },
 
   async getDocumentParagraphs(sessionId: string): Promise<{ status: string; paragraphs: Array<{ id: number; text: string; is_heading: boolean; style: string }> }> {
-    const res = await fetch(`${API_BASE}/documents/${sessionId}/paragraphs`);
+    const res = await apiFetch(`${API_BASE}/documents/${sessionId}/paragraphs`);
     if (!res.ok) throw new Error('Failed to fetch document paragraphs');
     return res.json();
   },
@@ -328,7 +390,7 @@ export const apiClient = {
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     if (customApiKey) headers['X-API-Key'] = customApiKey;
 
-    const res = await fetch(`${API_BASE}/documents/${sessionId}/rewrite-document`, {
+    const res = await apiFetch(`${API_BASE}/documents/${sessionId}/rewrite-document`, {
       method: 'POST',
       headers,
       body: JSON.stringify({ mode }),
@@ -338,13 +400,13 @@ export const apiClient = {
   },
   
   async getReport(sessionId: string): Promise<{summary: SummaryReport, changes: ChangeRecord[], change_summary: Record<string, number>, total_changes: number}> {
-    const res = await fetch(`${API_BASE}/report/${sessionId}`);
+    const res = await apiFetch(`${API_BASE}/report/${sessionId}`);
     if (!res.ok) throw new Error('Report fetch failed');
     return res.json();
   },
   
   async testConnection(provider: string, apiKey: string): Promise<{status: string, message: string}> {
-    const res = await fetch(`${API_BASE}/settings/test-connection`, {
+    const res = await apiFetch(`${API_BASE}/settings/test-connection`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ provider, api_key: apiKey }),
