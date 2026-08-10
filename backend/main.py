@@ -132,8 +132,16 @@ def update_profile(req: ProfileUpdateRequest, user: dict = Depends(get_current_u
         "avatar_url": updated.get("avatar_url")
     }
 
-AVATARS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sessions", "avatars")
-os.makedirs(AVATARS_DIR, exist_ok=True)
+main_dir = os.path.dirname(os.path.abspath(__file__))
+if os.getenv("VERCEL") or not os.access(main_dir, os.W_OK):
+    AVATARS_DIR = "/tmp/avatars"
+else:
+    AVATARS_DIR = os.path.join(main_dir, "sessions", "avatars")
+
+try:
+    os.makedirs(AVATARS_DIR, exist_ok=True)
+except Exception:
+    pass
 
 @app.post("/auth/avatar")
 async def upload_avatar(file: UploadFile = File(...), user: dict = Depends(get_current_user)):
