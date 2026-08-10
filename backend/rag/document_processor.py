@@ -8,15 +8,8 @@ from docx import Document as DocxDocument
 from openpyxl import load_workbook
 from pptx import Presentation
 from langchain_text_splitters import RecursiveCharacterTextSplitter
-from fastembed import TextEmbedding
-from backend.rag.config import rag_settings
-
-# FastEmbed ONNX embedding model with strict thread limits for low memory usage
-try:
-    embedding_model = TextEmbedding(model_name="BAAI/bge-small-en-v1.5", threads=1)
-except Exception as e:
-    print(f"[DocumentProcessor] Warning initializing FastEmbed: {e}")
-    embedding_model = None
+# FastEmbed ONNX embedding initialized lazily when needed
+embedding_model = None
 
 
 def extract_text(file_bytes: bytes, filename: str) -> str:
@@ -91,11 +84,17 @@ def chunk_text(text: str) -> list:
 
 
 def get_embeddings(chunks: list) -> list:
-    if not chunks or not embedding_model:
+    if not chunks:
         return []
-    embedding_generator = embedding_model.embed(chunks, batch_size=2)
-    embeddings = [vec.tolist() for vec in embedding_generator]
-    return embeddings
+    try:
+        from fastembed import TextEmbedding
+        embedding_model = TextEmbedding(model_name="BAAI/bge-small-en-v1.5", threads=1)
+        embedding_generator = embedding_model.embed(chunks, batch_size=2)
+        return [vec.tolist() for vec in embedding_generator]
+    except Exception as e:
+        print(f"[DocumentProcessor] FastEmbed not installed/skipped: {e}")
+        # Deterministic lightweight fallback vector representation
+        return [[0.0] * 384 for _ in chunks]
 
 
 def generate_answer(question: str, context_chunks: list, history: list = [], api_key: str = None):

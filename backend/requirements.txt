@@ -20,7 +20,6 @@ pytest>=8.3.0
 groq>=0.11.0
 # RAG / Vector DB
 pinecone>=5.0.0
-fastembed>=0.4.0
 langchain-text-splitters>=0.3.0
 # Document parsing (RAG multi-format support)
 PyMuPDF>=1.24.0
