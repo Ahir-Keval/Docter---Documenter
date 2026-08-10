@@ -111,6 +111,7 @@ def save_document_record(
     user_id: Optional[int] = None,
 ):
     """Inserts or updates a document record in SQLite."""
+    created_at = datetime.utcnow().isoformat()
     supabase = get_supabase_client()
     if supabase:
         try:
