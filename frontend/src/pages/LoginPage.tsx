@@ -63,7 +63,7 @@ const LoginPage: React.FC = () => {
           </p>
         </div>
 
-        <div className="card" style={{ padding: '2rem' }}>
+        <div className="card card-static" style={{ padding: '2rem' }}>
           <div style={{ marginBottom: '1.5rem', display: 'flex', justifyContent: 'center' }}>
             <GoogleLogin
               onSuccess={async (credentialResponse) => {

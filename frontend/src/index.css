@@ -141,6 +141,13 @@ body {
   border-color: #D1D5DB;
 }
 
+.card-static,
+.card-static:hover {
+  transform: none !important;
+  box-shadow: var(--shadow-sm) !important;
+  border-color: var(--border) !important;
+}
+
 /* ── Interactive Navigation Animations ── */
 .nav-item-link {
   position: relative;
