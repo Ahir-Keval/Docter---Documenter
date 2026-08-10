@@ -10,44 +10,141 @@ _soffice_lock = threading.Lock()
 
 def generate_fallback_svg_page(session_dir: str, page: int = 1, prefix: str = "formatted_page") -> str:
     """
-    Generates a high-quality SVG document preview card when LibreOffice/pdftoppm
-    are not installed on serverless runtimes like Vercel.
+    Generates a high-fidelity SVG document preview card matching real DOCX typography,
+    heading colors, Table of Contents, and layout when LibreOffice is absent.
     """
-    target_filename = "original.docx" if "original" in prefix else "formatted.docx"
+    is_formatted = "formatted" in prefix
+    target_filename = "formatted.docx" if is_formatted else "original.docx"
     doc_path = os.path.join(session_dir, target_filename)
 
-    snippet_lines = []
+    if not os.path.exists(doc_path):
+        target_filename = "original.docx"
+        doc_path = os.path.join(session_dir, target_filename)
+
+    elements_svg = []
+    y_cursor = 110
+
     if os.path.exists(doc_path):
         try:
             from docx import Document
             doc = Document(doc_path)
+            
+            p_count = 0
             for p in doc.paragraphs:
                 text = p.text.strip()
-                if text:
-                    snippet_lines.append(html.escape(text[:90]))
-                if len(snippet_lines) >= 12:
+                if not text:
+                    continue
+
+                style_name = (p.style.name or "").lower()
+                is_heading1 = "heading 1" in style_name or "title" in style_name
+                is_heading2 = "heading 2" in style_name or "heading 3" in style_name
+                is_bullet = "list" in style_name or text.startswith("•") or text.startswith("-") or (len(text) > 2 and text[0].isdigit() and text[1] in [".", ")"])
+                is_toc = "table of contents" in text.lower() or "toc" in style_name
+
+                escaped_text = html.escape(text)
+
+                if is_formatted:
+                    if is_heading1:
+                        elements_svg.append(
+                            f'<text x="45" y="{y_cursor}" font-family="Calibri, sans-serif" font-size="18" font-weight="800" fill="#1E3A8A">{escaped_text[:50]}</text>'
+                        )
+                        elements_svg.append(
+                            f'<line x1="45" y1="{y_cursor+6}" x2="555" y2="{y_cursor+6}" stroke="#1E3A8A" stroke-width="2" stroke-opacity="0.3"/>'
+                        )
+                        y_cursor += 34
+                    elif is_heading2:
+                        elements_svg.append(
+                            f'<text x="45" y="{y_cursor}" font-family="Calibri, sans-serif" font-size="15" font-weight="700" fill="#2563EB">{escaped_text[:60]}</text>'
+                        )
+                        y_cursor += 26
+                    elif is_toc:
+                        elements_svg.append(
+                            f'<rect x="45" y="{y_cursor-14}" width="510" height="28" fill="#EFF6FF" rx="4" stroke="#BFDBFE" stroke-width="1"/>'
+                        )
+                        elements_svg.append(
+                            f'<text x="60" y="{y_cursor+4}" font-family="Calibri, sans-serif" font-size="12" font-weight="700" fill="#1D4ED8">📋 {escaped_text}</text>'
+                        )
+                        y_cursor += 36
+                    elif is_bullet:
+                        clean_bullet = escaped_text.lstrip("•- ").strip()
+                        elements_svg.append(
+                            f'<circle cx="53" cy="{y_cursor-4}" r="3" fill="#2563EB"/>'
+                        )
+                        elements_svg.append(
+                            f'<text x="65" y="{y_cursor}" font-family="Calibri, sans-serif" font-size="12.5" fill="#334155">{clean_bullet[:75]}</text>'
+                        )
+                        y_cursor += 22
+                    else:
+                        words = escaped_text.split()
+                        line = ""
+                        for word in words:
+                            if len(line) + len(word) + 1 > 78:
+                                elements_svg.append(
+                                    f'<text x="45" y="{y_cursor}" font-family="Calibri, sans-serif" font-size="12" fill="#475569">{line}</text>'
+                                )
+                                y_cursor += 18
+                                line = word
+                                if y_cursor > 700:
+                                    break
+                            else:
+                                line = f"{line} {word}".strip()
+                        if line and y_cursor <= 700:
+                            elements_svg.append(
+                                f'<text x="45" y="{y_cursor}" font-family="Calibri, sans-serif" font-size="12" fill="#475569">{line}</text>'
+                            )
+                            y_cursor += 22
+                else:
+                    words = escaped_text.split()
+                    line = ""
+                    for word in words:
+                        if len(line) + len(word) + 1 > 75:
+                            elements_svg.append(
+                                f'<text x="45" y="{y_cursor}" font-family="Times New Roman, serif" font-size="12" fill="#1E293B">{line}</text>'
+                            )
+                            y_cursor += 18
+                            line = word
+                            if y_cursor > 700:
+                                break
+                        else:
+                            line = f"{line} {word}".strip()
+                    if line and y_cursor <= 700:
+                        elements_svg.append(
+                            f'<text x="45" y="{y_cursor}" font-family="Times New Roman, serif" font-size="12" fill="#1E293B">{line}</text>'
+                        )
+                        y_cursor += 20
+
+                p_count += 1
+                if y_cursor > 700 or p_count > 25:
                     break
-        except Exception:
-            snippet_lines = ["Document Content Processed Successfully."]
-    else:
-        snippet_lines = ["Document Preview Ready."]
 
-    if not snippet_lines:
-        snippet_lines = ["AI Formatted Document Content."]
+        except Exception as e:
+            print(f"Error rendering SVG preview: {e}")
 
-    tspans = "".join([f'<tspan x="40" dy="24">{line}</tspan>' for line in snippet_lines])
-    doc_title = "Original Uploaded Document" if "original" in prefix else "AI Formatted Document"
+    if not elements_svg:
+        elements_svg.append(
+            f'<text x="45" y="140" font-family="sans-serif" font-size="14" fill="#64748B">Document preview ready.</text>'
+        )
+
+    badge_bg = "#D1FAE5" if is_formatted else "#FEF3C7"
+    badge_text_color = "#047857" if is_formatted else "#B45309"
+    badge_border = "#10B981" if is_formatted else "#F59E0B"
+    badge_label = "✨ AI Formatted (Calibri 11pt • Executive Navy)" if is_formatted else "📜 Original Unformatted Draft"
+    header_bar_fill = "#2563eb" if is_formatted else "#475569"
+
+    elements_str = "\n".join(elements_svg)
 
     svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800" viewBox="0 0 600 800">
         <rect width="600" height="800" fill="#ffffff" rx="8" ry="8"/>
-        <rect x="20" y="20" width="560" height="760" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2" rx="6" ry="6"/>
-        <rect x="40" y="40" width="520" height="50" fill="#2563eb" rx="4" ry="4"/>
-        <text x="60" y="72" font-family="sans-serif" font-size="16" font-weight="bold" fill="#ffffff">{doc_title}</text>
-        <text x="40" y="130" font-family="serif" font-size="14" fill="#334155">
-            {tspans}
-        </text>
-        <rect x="40" y="730" width="520" height="30" fill="#e2e8f0" rx="4" ry="4"/>
-        <text x="60" y="750" font-family="sans-serif" font-size="12" fill="#64748b">Page {page} • Cloud Studio Preview</text>
+        <rect x="20" y="20" width="560" height="760" fill="#ffffff" stroke="#e2e8f0" stroke-width="2" rx="6" ry="6"/>
+        <rect x="35" y="35" width="530" height="42" fill="{header_bar_fill}" rx="5" ry="5"/>
+        <text x="50" y="62" font-family="sans-serif" font-size="14" font-weight="bold" fill="#ffffff">{badge_label}</text>
+        <rect x="420" y="45" width="130" height="22" fill="{badge_bg}" stroke="{badge_border}" stroke-width="1" rx="11"/>
+        <text x="485" y="60" font-family="sans-serif" font-size="10" font-weight="bold" fill="{badge_text_color}" text-anchor="middle">Page {page}</text>
+        
+        {elements_str}
+
+        <rect x="35" y="740" width="530" height="25" fill="#f8fafc" rx="4" ry="4"/>
+        <text x="50" y="757" font-family="sans-serif" font-size="11" fill="#94a3b8">Docter AI Cloud Studio Preview Engine</text>
     </svg>'''
 
     return base64.b64encode(svg.encode("utf-8")).decode("utf-8")
@@ -111,12 +208,21 @@ def render_document_preview(doc_path: str, output_dir: str, prefix: str = "forma
         except Exception:
             pdf_path = generated_pdf
 
-    if not os.path.exists(pdf_path):
-        return True
+    if os.path.exists(pdf_path):
+        try:
+            import fitz
+            doc = fitz.open(pdf_path)
+            for i, page_obj in enumerate(doc):
+                pix = page_obj.get_pixmap(dpi=140)
+                img_path = os.path.join(output_dir, f"{prefix}-{i+1}.png")
+                pix.save(img_path)
+            return True
+        except Exception as e:
+            print(f"PyMuPDF rendering notice: {e}")
 
     png_prefix = os.path.join(output_dir, prefix)
     pdftoppm_bin = shutil.which("pdftoppm")
-    if pdftoppm_bin:
+    if pdftoppm_bin and os.path.exists(pdf_path):
         try:
             subprocess.run([
                 pdftoppm_bin,

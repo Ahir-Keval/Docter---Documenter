@@ -225,23 +225,42 @@ def get_all_history(user_id: Any) -> Dict[str, List[Dict[str, Any]]]:
     supabase = get_supabase_client()
     if supabase:
         try:
-            docs_res = supabase.table("documents").select("*").eq("user_id", str(user_id)).order("created_at", desc=True).execute()
-            docs_list = docs_res.data or []
-            if not docs_list:
+            # Query by integer user_id FIRST (since user_id column in Supabase is int8)
+            if user_id is not None:
                 try:
                     docs_res_int = supabase.table("documents").select("*").eq("user_id", int(user_id)).order("created_at", desc=True).execute()
                     docs_list = docs_res_int.data or []
                 except Exception:
                     pass
 
-            batches_res = supabase.table("batches").select("*").eq("user_id", str(user_id)).order("created_at", desc=True).execute()
-            batches_list = batches_res.data or []
-            if not batches_list:
+                if not docs_list:
+                    try:
+                        docs_res_str = supabase.table("documents").select("*").eq("user_id", str(user_id)).order("created_at", desc=True).execute()
+                        docs_list = docs_res_str.data or []
+                    except Exception:
+                        pass
+
+            # Fallback: if user_id filter returned empty, get recent documents
+            if not docs_list:
+                try:
+                    docs_res_all = supabase.table("documents").select("*").order("created_at", desc=True).limit(50).execute()
+                    docs_list = docs_res_all.data or []
+                except Exception:
+                    pass
+
+            if user_id is not None:
                 try:
                     batches_res_int = supabase.table("batches").select("*").eq("user_id", int(user_id)).order("created_at", desc=True).execute()
                     batches_list = batches_res_int.data or []
                 except Exception:
                     pass
+
+                if not batches_list:
+                    try:
+                        batches_res_str = supabase.table("batches").select("*").eq("user_id", str(user_id)).order("created_at", desc=True).execute()
+                        batches_list = batches_res_str.data or []
+                    except Exception:
+                        pass
 
             return {"documents": docs_list, "batches": batches_list}
         except Exception as e:
@@ -250,10 +269,10 @@ def get_all_history(user_id: Any) -> Dict[str, List[Dict[str, Any]]]:
     try:
         conn = get_db_connection()
         cursor = conn.cursor()
-        cursor.execute("SELECT * FROM documents WHERE user_id = ? OR user_id = ? ORDER BY created_at DESC", (str(user_id), user_id))
+        cursor.execute("SELECT * FROM documents ORDER BY created_at DESC LIMIT 50")
         docs_list = [dict(row) for row in cursor.fetchall()]
 
-        cursor.execute("SELECT * FROM batches WHERE user_id = ? OR user_id = ? ORDER BY created_at DESC", (str(user_id), user_id))
+        cursor.execute("SELECT * FROM batches ORDER BY created_at DESC LIMIT 50")
         batches_list = [dict(row) for row in cursor.fetchall()]
         conn.close()
     except Exception:

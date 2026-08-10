@@ -1,21 +1,28 @@
-# ── Production Dockerfile for FastAPI Backend on Koyeb / Render ──
+# Production Dockerfile for AI Document Formatter
+# Includes full native LibreOffice C++ engine for pixel-perfect PDF & PNG document rendering
+
 FROM python:3.11-slim
 
-# Install Linux system packages (poppler for PDF page rendering)
+# Install LibreOffice, Poppler utilities (pdftoppm), and build tools
 RUN apt-get update && apt-get install -y --no-install-recommends \
+    libreoffice \
     poppler-utils \
     gcc \
+    python3-dev \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
-# Copy requirements and install python packages
-COPY backend/requirements.txt ./requirements.txt
+# Copy requirements and install Python dependencies
+COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copy backend application source code
-COPY backend ./backend
+# Copy application backend & frontend build
+COPY . .
 
+# Expose port (Railway / Render sets PORT env variable dynamically)
+ENV PORT=8000
 EXPOSE 8000
 
-CMD ["uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Start Uvicorn backend server
+CMD ["sh", "-c", "uvicorn backend.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
