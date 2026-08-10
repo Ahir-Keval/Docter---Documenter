@@ -30,7 +30,7 @@ from backend.database import (
 from backend.auth.dependencies import get_current_user
 from backend.auth.hashing import hash_password, verify_password
 from backend.auth.jwt_utils import create_access_token, ACCESS_TOKEN_EXPIRE_HOURS
-from backend.auth.user_db import get_user_by_email, create_user, update_user_profile
+from backend.auth.user_db import get_user_by_email, create_user, update_user_profile, update_user_password
 from google.oauth2 import id_token
 from google.auth.transport import requests as google_requests
 import os
@@ -87,10 +87,16 @@ def register(req: RegisterRequest):
 def login(req: LoginRequest, response: Response):
     """Authenticate and set an HttpOnly JWT cookie."""
     user = get_user_by_email(req.email)
-    if not user or not verify_password(req.password, user["password_hash"]):
+    if not user:
         raise HTTPException(status_code=401, detail="Invalid email or password.")
     if not user["is_active"]:
         raise HTTPException(status_code=403, detail="Account is disabled.")
+
+    if user.get("password_hash") == "*OAUTH*":
+        # Account was created via Google OAuth — attach password now and log in
+        user = update_user_password(user["id"], hash_password(req.password))
+    elif not verify_password(req.password, user["password_hash"]):
+        raise HTTPException(status_code=401, detail="Invalid email or password.")
 
     token = create_access_token(user["id"], user["email"])
     response.set_cookie(
@@ -200,8 +206,10 @@ def google_login(req: GoogleLoginRequest, response: Response):
             # Auto-register new users from Google with avatar and name
             try:
                 user = create_user(email, "*OAUTH*", full_name=name, avatar_url=picture)
-            except ValueError as e:
-                raise HTTPException(status_code=400, detail=str(e))
+            except Exception:
+                user = get_user_by_email(email)
+                if not user:
+                    raise HTTPException(status_code=400, detail="Could not create user account.")
         else:
             # Update name/avatar if not set yet
             if not user.get("full_name") or not user.get("avatar_url"):

@@ -57,6 +57,8 @@ def create_user(email: str, password_hash: str, full_name: Optional[str] = None,
         try:
             existing = get_user_by_email(normalized_email)
             if existing:
+                if existing.get("password_hash") == "*OAUTH*" and password_hash != "*OAUTH*":
+                    return update_user_password(existing["id"], password_hash)
                 raise ValueError(f"Email '{normalized_email}' is already registered.")
             user_data = {
                 "email": normalized_email,
@@ -117,6 +119,25 @@ def update_user_profile(user_id: int, full_name: Optional[str] = None, avatar_ur
         cursor.execute("UPDATE users SET full_name = ? WHERE id = ?", (full_name, user_id))
     elif avatar_url is not None:
         cursor.execute("UPDATE users SET avatar_url = ? WHERE id = ?", (avatar_url, user_id))
+    conn.commit()
+    conn.close()
+    return get_user_by_id(user_id)
+
+
+def update_user_password(user_id: int, password_hash: str) -> Dict[str, Any]:
+    """Update password_hash for a user."""
+    supabase = get_supabase_client()
+    if supabase:
+        try:
+            res = supabase.table("users").update({"password_hash": password_hash}).eq("id", user_id).execute()
+            if res.data:
+                return res.data[0]
+        except Exception as e:
+            print(f"Supabase error in update_user_password: {e}")
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("UPDATE users SET password_hash = ? WHERE id = ?", (password_hash, user_id))
     conn.commit()
     conn.close()
     return get_user_by_id(user_id)
