@@ -14,6 +14,19 @@ async function apiFetch(url: string, options: RequestInit = {}): Promise<Respons
   return res;
 }
 
+/** Safely parse JSON response or throw server error text */
+async function parseJsonResponse(res: Response): Promise<any> {
+  const text = await res.text();
+  try {
+    return JSON.parse(text);
+  } catch {
+    if (!res.ok) {
+      throw new Error(`Server error (${res.status}). Please check Vercel environment variables.`);
+    }
+    return {};
+  }
+}
+
 
 export interface FormattingPlanItem {
   id: string;
@@ -84,7 +97,7 @@ export const apiClient = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, password }),
     });
-    const data = await res.json();
+    const data = await parseJsonResponse(res);
     if (!res.ok) throw new Error(data.detail || 'Registration failed');
     return data;
   },
@@ -95,7 +108,7 @@ export const apiClient = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, password }),
     });
-    const data = await res.json();
+    const data = await parseJsonResponse(res);
     if (!res.ok) throw new Error(data.detail || 'Login failed');
     return data;
   },
@@ -106,7 +119,7 @@ export const apiClient = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ token }),
     });
-    const data = await res.json();
+    const data = await parseJsonResponse(res);
     if (!res.ok) throw new Error(data.detail || 'Google Login failed');
     return data;
   },
@@ -117,7 +130,7 @@ export const apiClient = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ full_name, avatar_url }),
     });
-    const data = await res.json();
+    const data = await parseJsonResponse(res);
     if (!res.ok) throw new Error(data.detail || 'Failed to update profile');
     if (data.avatar_url && data.avatar_url.startsWith('/')) {
       data.avatar_url = `${API_BASE}${data.avatar_url}`;
@@ -133,7 +146,7 @@ export const apiClient = {
       method: 'POST',
       body: formData,
     });
-    const data = await res.json();
+    const data = await parseJsonResponse(res);
     if (!res.ok) throw new Error(data.detail || 'Failed to upload avatar image');
     if (data.avatar_url && data.avatar_url.startsWith('/')) {
       data.avatar_url = `${API_BASE}${data.avatar_url}`;
@@ -149,7 +162,7 @@ export const apiClient = {
     try {
       const res = await apiFetch(`${API_BASE}/auth/me`);
       if (!res.ok) return null;
-      const data = await res.json();
+      const data = await parseJsonResponse(res);
       if (data.avatar_url && data.avatar_url.startsWith('/')) {
         data.avatar_url = `${API_BASE}${data.avatar_url}`;
       }
