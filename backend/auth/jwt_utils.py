@@ -2,7 +2,11 @@ import os
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
-from jose import JWTError, jwt
+try:
+    import jwt
+    from jwt import PyJWTError as JWTError
+except ImportError:
+    from jose import JWTError, jwt  # type: ignore
 
 # Secret key — read from env, fall back to a dev default
 SECRET_KEY: str = os.getenv("JWT_SECRET_KEY", "CHANGE_ME_IN_PRODUCTION_USE_A_LONG_RANDOM_STRING")
