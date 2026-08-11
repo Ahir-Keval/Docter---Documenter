@@ -89,95 +89,95 @@ def generate_fallback_svg_page(session_dir: str, page: int = 1, prefix: str = "f
                         continue
 
                     style_name = (p.style.name or "").lower()
-                is_heading1 = "heading 1" in style_name or "title" in style_name
-                is_heading2 = "heading 2" in style_name or "heading 3" in style_name
-                is_bullet = "list" in style_name or bool(BULLET_PREFIX_RE.match(text))
-                is_toc = "table of contents" in text.lower() or "toc" in style_name
+                    is_heading1 = "heading 1" in style_name or "title" in style_name
+                    is_heading2 = "heading 2" in style_name or "heading 3" in style_name
+                    is_bullet = "list" in style_name or bool(BULLET_PREFIX_RE.match(text))
+                    is_toc = "table of contents" in text.lower() or "toc" in style_name
 
-                escaped = html.escape(text)
+                    escaped = html.escape(text)
 
-                if is_formatted:
-                    if is_heading1:
-                        lines_to_render.append({
-                            "type": "h1",
-                            "text": escaped,
-                            "color": accent_color,
-                            "font": font_family,
-                            "height": 32
-                        })
-                    elif is_heading2:
-                        lines_to_render.append({
-                            "type": "h2",
-                            "text": escaped,
-                            "color": accent_color,
-                            "font": font_family,
-                            "height": 26
-                        })
-                    elif is_toc:
-                        lines_to_render.append({
-                            "type": "toc",
-                            "text": escaped,
-                            "height": 32
-                        })
-                    elif is_bullet:
-                        clean_bullet = BULLET_PREFIX_RE.sub('', escaped).strip()
-                        words = clean_bullet.split()
-                        line = ""
-                        bullet_lines = []
-                        for word in words:
-                            if len(line) + len(word) + 1 > 70:
-                                bullet_lines.append(line)
-                                line = word
-                            else:
-                                line = f"{line} {word}".strip()
-                        if line:
-                            bullet_lines.append(line)
-
-                        for idx, bline in enumerate(bullet_lines):
+                    if is_formatted:
+                        if is_heading1:
                             lines_to_render.append({
-                                "type": "bullet",
-                                "text": bline,
-                                "is_first": (idx == 0),
-                                "height": 20
+                                "type": "h1",
+                                "text": escaped,
+                                "color": accent_color,
+                                "font": font_family,
+                                "height": 32
                             })
+                        elif is_heading2:
+                            lines_to_render.append({
+                                "type": "h2",
+                                "text": escaped,
+                                "color": accent_color,
+                                "font": font_family,
+                                "height": 26
+                            })
+                        elif is_toc:
+                            lines_to_render.append({
+                                "type": "toc",
+                                "text": escaped,
+                                "height": 32
+                            })
+                        elif is_bullet:
+                            clean_bullet = BULLET_PREFIX_RE.sub('', escaped).strip()
+                            words = clean_bullet.split()
+                            line = ""
+                            bullet_lines = []
+                            for word in words:
+                                if len(line) + len(word) + 1 > 70:
+                                    bullet_lines.append(line)
+                                    line = word
+                                else:
+                                    line = f"{line} {word}".strip()
+                            if line:
+                                bullet_lines.append(line)
+
+                            for idx, bline in enumerate(bullet_lines):
+                                lines_to_render.append({
+                                    "type": "bullet",
+                                    "text": bline,
+                                    "is_first": (idx == 0),
+                                    "height": 20
+                                })
+                        else:
+                            words = escaped.split()
+                            line = ""
+                            for word in words:
+                                if len(line) + len(word) + 1 > 76:
+                                    lines_to_render.append({
+                                        "type": "p",
+                                        "text": line,
+                                        "height": 19
+                                    })
+                                    line = word
+                                else:
+                                    line = f"{line} {word}".strip()
+                            if line:
+                                lines_to_render.append({
+                                    "type": "p",
+                                    "text": line,
+                                    "height": 21
+                                })
                     else:
                         words = escaped.split()
                         line = ""
                         for word in words:
-                            if len(line) + len(word) + 1 > 76:
+                            if len(line) + len(word) + 1 > 74:
                                 lines_to_render.append({
-                                    "type": "p",
+                                    "type": "original_p",
                                     "text": line,
-                                    "height": 19
+                                    "height": 18
                                 })
                                 line = word
                             else:
                                 line = f"{line} {word}".strip()
                         if line:
                             lines_to_render.append({
-                                "type": "p",
-                                "text": line,
-                                "height": 21
-                            })
-                else:
-                    words = escaped.split()
-                    line = ""
-                    for word in words:
-                        if len(line) + len(word) + 1 > 74:
-                            lines_to_render.append({
                                 "type": "original_p",
                                 "text": line,
-                                "height": 18
+                                "height": 20
                             })
-                            line = word
-                        else:
-                            line = f"{line} {word}".strip()
-                    if line:
-                        lines_to_render.append({
-                            "type": "original_p",
-                            "text": line,
-                            "height": 20
-                        })
 
         except Exception as e:
             print(f"Error reading docx for SVG: {e}")
