@@ -275,7 +275,7 @@ const PreviewPage: React.FC = () => {
   const displayedOriginalPage = Math.min(page, originalTotalPages);
 
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ display: 'flex', height: 'calc(100vh - 64px)', gap: 0, overflow: 'hidden', backgroundColor: 'var(--bg-main)' }}>
+    <motion.div className="preview-page-wrapper" initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ display: 'flex', height: 'calc(100vh - 64px)', gap: 0, overflow: 'hidden', backgroundColor: 'var(--bg-main)' }}>
 
       {/* ── Toast Notification ── */}
       {toast && (
@@ -293,7 +293,7 @@ const PreviewPage: React.FC = () => {
       )}
 
       {/* ═══════════════════════════════════════ LEFT SIDEBAR ═══════════════════════════════════════ */}
-      <div style={{
+      <div className="preview-sidebar" style={{
         width: '270px',
         minWidth: '270px',
         height: '100%',
@@ -647,7 +647,7 @@ const PreviewPage: React.FC = () => {
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
 
         {/* Preview cards container */}
-        <div style={{
+        <div className="preview-cards-container" style={{
           flex: 1,
           backgroundColor: '#F1F5F9',
           padding: '1.5rem',
@@ -660,7 +660,7 @@ const PreviewPage: React.FC = () => {
 
           {/* Left Panel: Original Draft (Before) */}
           {(viewMode === 'split' || viewMode === 'original') && (
-            <div style={{ flex: 1, maxWidth: viewMode === 'split' ? '580px' : '800px', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+            <div className="preview-card-panel" style={{ flex: 1, maxWidth: viewMode === 'split' ? '580px' : '800px', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
               <div style={{ width: '100%', marginBottom: '0.75rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span style={{ fontSize: '0.82rem', fontWeight: 700, padding: '0.25rem 0.7rem', borderRadius: '20px', backgroundColor: '#FEF3C7', color: '#B45309', border: '1px solid #F59E0B' }}>
                   📜 Original Draft (Page {displayedOriginalPage} of {originalTotalPages})
@@ -705,7 +705,7 @@ const PreviewPage: React.FC = () => {
 
           {/* Right Panel: Formatted Result (After) */}
           {(viewMode === 'split' || viewMode === 'formatted') && (
-            <div style={{ flex: 1, maxWidth: viewMode === 'split' ? '580px' : '800px', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+            <div className="preview-card-panel" style={{ flex: 1, maxWidth: viewMode === 'split' ? '580px' : '800px', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
               <div style={{ width: '100%', marginBottom: '0.75rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span style={{ fontSize: '0.82rem', fontWeight: 700, padding: '0.25rem 0.7rem', borderRadius: '20px', backgroundColor: '#D1FAE5', color: '#047857', border: '1px solid #10B981' }}>
                   ✨ Formatted Result (Page {displayedFormattedPage} of {formattedTotalPages})

@@ -40,13 +40,18 @@ export const InteractiveStorytelling: React.FC = () => {
 
   useEffect(() => {
     const ctx = gsap.context(() => {
+      const isMobile = window.innerWidth <= 768;
+      const moveX = isMobile ? '3vw' : '16vw';
+      const endPin = isMobile ? '+=2800' : '+=5200';
+
       // Pinned GSAP ScrollTrigger timeline contained strictly within this section
       const tl = gsap.timeline({
         scrollTrigger: {
           trigger: storyContainerRef.current,
           start: 'top top',
-          end: '+=5200',
+          end: endPin,
           pin: true,
+          anticipatePin: 1,
           scrub: 1.2,
           onUpdate: (self) => {
             const p = self.progress;
@@ -63,15 +68,15 @@ export const InteractiveStorytelling: React.FC = () => {
 
       // Document movement animation across pinned stages inside container
       tl.to(docSheetRef.current, {
-        x: '16vw',
-        rotationZ: 3,
+        x: moveX,
+        rotationZ: isMobile ? 1 : 3,
         scale: 0.96,
         duration: 1.5,
         ease: 'power1.inOut'
       })
       .to(docSheetRef.current, {
-        x: '-16vw',
-        rotationZ: -3,
+        x: `-${moveX}`,
+        rotationZ: isMobile ? -1 : -3,
         scale: 1.04,
         duration: 1.5,
         ease: 'power1.inOut'
