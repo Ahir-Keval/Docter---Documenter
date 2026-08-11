@@ -1,12 +1,13 @@
 import os
 import subprocess
 import shutil
+import uuid
 
 def convert_docx_to_pdf(docx_path: str, pdf_path: str) -> bool:
     """
     Converts a .docx document to PDF.
-    Tries LibreOffice first (if installed with tight timeout).
-    Falls back to instant high-performance ReportLab / PyMuPDF generator if LibreOffice is missing or times out.
+    Tries LibreOffice first with clean user profile and 30-second timeout.
+    Falls back to instant high-performance ReportLab / PyMuPDF generator if LibreOffice is missing.
     """
     if not os.path.exists(docx_path):
         return False
@@ -15,15 +16,18 @@ def convert_docx_to_pdf(docx_path: str, pdf_path: str) -> bool:
     soffice_bin = shutil.which("soffice") or shutil.which("libreoffice")
 
     if soffice_bin:
+        unique_profile_dir = os.path.join("/tmp", f"soffice_prof_{uuid.uuid4().hex}")
+        os.makedirs(unique_profile_dir, exist_ok=True)
         try:
             cmd = [
                 soffice_bin,
+                f"-env:UserInstallation=file://{unique_profile_dir}",
                 "--headless",
                 "--convert-to", "pdf",
                 "--outdir", out_dir,
                 docx_path,
             ]
-            res = subprocess.run(cmd, capture_output=True, text=True, timeout=4)
+            res = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
             expected_pdf = os.path.join(out_dir, os.path.splitext(os.path.basename(docx_path))[0] + ".pdf")
             if os.path.exists(expected_pdf):
                 if expected_pdf != pdf_path:
@@ -31,6 +35,11 @@ def convert_docx_to_pdf(docx_path: str, pdf_path: str) -> bool:
                 return True
         except Exception as e:
             print(f"[PDF Exporter] LibreOffice notice: {e}. Switching to instant python PDF generator.")
+        finally:
+            try:
+                shutil.rmtree(unique_profile_dir, ignore_errors=True)
+            except Exception:
+                pass
 
     return _convert_docx_to_pdf_reportlab(docx_path, pdf_path)
 
@@ -111,26 +120,54 @@ def _convert_docx_to_pdf_reportlab(docx_path: str, pdf_path: str) -> bool:
             spaceAfter=3,
         )
 
-        for p in doc.paragraphs:
-            text = p.text.strip()
-            if not text:
-                continue
+        from backend.parser.extractor import iter_block_items
+        from reportlab.platypus import Table, TableStyle
 
-            style_name = (p.style.name or "").lower()
-            escaped_text = text.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+        for block in iter_block_items(doc):
+            if type(block).__name__ == "Table":
+                table_data = []
+                for row in block.rows:
+                    row_data = []
+                    for cell in row.cells:
+                        c_text = cell.text.strip()
+                        escaped_c = c_text.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+                        row_data.append(Paragraph(escaped_c or "&nbsp;", body_style))
+                    row_has_text = any(c.text.strip() for c in row.cells)
+                    if row_has_text:
+                        table_data.append(row_data)
+                if table_data:
+                    t = Table(table_data)
+                    t.setStyle(TableStyle([
+                        ('BACKGROUND', (0,0), (-1,0), colors.HexColor('#1E293B')),
+                        ('TEXTCOLOR', (0,0), (-1,0), colors.whitesmoke),
+                        ('GRID', (0,0), (-1,-1), 0.5, colors.HexColor('#CBD5E1')),
+                        ('VALIGN', (0,0), (-1,-1), 'MIDDLE'),
+                        ('TOPPADDING', (0,0), (-1,-1), 4),
+                        ('BOTTOMPADDING', (0,0), (-1,-1), 4),
+                    ]))
+                    story.append(t)
+                    story.append(Spacer(1, 8))
+            elif hasattr(block, "text"):
+                p = block
+                text = p.text.strip()
+                if not text:
+                    continue
 
-            if "title" in style_name:
-                story.append(Paragraph(escaped_text, title_style))
-            elif "heading 1" in style_name:
-                story.append(Paragraph(escaped_text, h1_style))
-            elif "heading 2" in style_name or "heading 3" in style_name:
-                story.append(Paragraph(escaped_text, h2_style))
-            elif "list" in style_name or text.startswith("•") or text.startswith("-"):
-                clean_text = text.lstrip("•- ").strip()
-                escaped_clean = clean_text.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
-                story.append(Paragraph(f"• &nbsp; {escaped_clean}", bullet_style))
-            else:
-                story.append(Paragraph(escaped_text, body_style))
+                style_name = (p.style.name or "").lower()
+                escaped_text = text.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+
+                if "title" in style_name:
+                    story.append(Paragraph(escaped_text, title_style))
+                elif "heading 1" in style_name:
+                    story.append(Paragraph(escaped_text, h1_style))
+                elif "heading 2" in style_name or "heading 3" in style_name:
+                    story.append(Paragraph(escaped_text, h2_style))
+                elif "list" in style_name or text.startswith("•") or text.startswith("-"):
+                    clean_text = text.lstrip("•- ").strip()
+                    escaped_clean = clean_text.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+                    story.append(Paragraph(f"• &nbsp; {escaped_clean}", bullet_style))
+                else:
+                    story.append(Paragraph(escaped_text, body_style))
 
         pdf_doc.build(story)
         return os.path.exists(pdf_path)

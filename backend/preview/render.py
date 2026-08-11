@@ -49,15 +49,25 @@ def generate_fallback_svg_page(session_dir: str, page: int = 1, prefix: str = "f
 
     if os.path.exists(doc_path):
         try:
-            from docx import Document
-            doc = Document(doc_path)
+            from backend.parser.extractor import iter_block_items
+            for block in iter_block_items(doc):
+                if type(block).__name__ == "Table":
+                    for row in block.rows:
+                        row_cells_text = [html.escape(c.text.strip()[:40]) for c in row.cells if c.text.strip()]
+                        if row_cells_text:
+                            table_line = " | ".join(row_cells_text)
+                            lines_to_render.append({
+                                "type": "table_row",
+                                "text": table_line,
+                                "height": 22
+                            })
+                elif hasattr(block, "text"):
+                    p = block
+                    text = p.text.strip()
+                    if not text:
+                        continue
 
-            for p in doc.paragraphs:
-                text = p.text.strip()
-                if not text:
-                    continue
-
-                style_name = (p.style.name or "").lower()
+                    style_name = (p.style.name or "").lower()
                 is_heading1 = "heading 1" in style_name or "title" in style_name
                 is_heading2 = "heading 2" in style_name or "heading 3" in style_name
                 is_bullet = "list" in style_name or bool(BULLET_PREFIX_RE.match(text))
@@ -217,6 +227,14 @@ def generate_fallback_svg_page(session_dir: str, page: int = 1, prefix: str = "f
                 f'<text x="65" y="{y_cursor}" font-family="Calibri, sans-serif" font-size="12.5" fill="#334155">{text}</text>'
             )
             y_cursor += h + 2
+        elif itype == "table_row":
+            elements_svg.append(
+                f'<rect x="45" y="{y_cursor-14}" width="510" height="24" fill="#F8FAFC" rx="3" stroke="#CBD5E1" stroke-width="0.75"/>'
+            )
+            elements_svg.append(
+                f'<text x="55" y="{y_cursor+2}" font-family="Calibri, sans-serif" font-size="11" font-weight="600" fill="#334155">{text}</text>'
+            )
+            y_cursor += h + 4
         elif itype == "p":
             elements_svg.append(
                 f'<text x="45" y="{y_cursor}" font-family="Calibri, sans-serif" font-size="12" fill="#475569">{text}</text>'
