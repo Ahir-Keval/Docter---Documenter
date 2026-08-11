@@ -66,6 +66,7 @@ def remove_blank_paragraphs(doc: Document) -> int:
     body = doc.element.body
     to_remove = []
     consecutive_blank = 0
+    seen_text = False
 
     for para_el in body.iterchildren(qn('w:p')):
         # Check if paragraph contains images, drawings, pictures, or breaks
@@ -81,10 +82,14 @@ def remove_blank_paragraphs(doc: Document) -> int:
 
         if not text and not has_media_or_break:
             consecutive_blank += 1
+            if not seen_text:
+                # Keep ALL leading blank paragraphs to avoid shifting floating headers up
+                continue
             # Keep 1st blank line for structural layout spacing; only delete 2nd+ consecutive blank lines
             if consecutive_blank > 1:
                 to_remove.append(para_el)
         else:
+            seen_text = True
             consecutive_blank = 0
 
     for para_el in to_remove:
