@@ -10,12 +10,17 @@ import re
 
 _soffice_lock = threading.Lock()
 BULLET_PREFIX_RE = re.compile(r'^\s*([•\-\*o\u2022\u2023\u25cf\u25cb\u25a0\u2013\u2014]|\(\d+\)|\d+[\.\)])\s*')
+_svg_cache: dict = {}
 
 def generate_fallback_svg_page(session_dir: str, page: int = 1, prefix: str = "formatted_page") -> str:
     """
     Generates an authentic, clean paper page SVG preview with true multi-page pagination,
     proper bullet indents, dynamic colors, and zero artificial header/footer banners.
     """
+    cache_key = f"{session_dir}:{prefix}:{page}"
+    if cache_key in _svg_cache:
+        return _svg_cache[cache_key]
+
     is_formatted = "formatted" in prefix
     target_filename = "formatted.docx" if is_formatted else "original.docx"
     doc_path = os.path.join(session_dir, target_filename)
@@ -230,14 +235,16 @@ def generate_fallback_svg_page(session_dir: str, page: int = 1, prefix: str = "f
 
     elements_str = "\n".join(elements_svg)
 
-    svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800" viewBox="0 0 600 800">
+    svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1600" viewBox="0 0 600 800" text-rendering="geometricPrecision" shape-rendering="geometricPrecision">
         <rect width="600" height="800" fill="#ffffff" rx="4" ry="4"/>
         <rect x="15" y="15" width="570" height="770" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" rx="3" ry="3"/>
         
         {elements_str}
     </svg>'''
 
-    return base64.b64encode(svg.encode("utf-8")).decode("utf-8")
+    res_b64 = base64.b64encode(svg.encode("utf-8")).decode("utf-8")
+    _svg_cache[cache_key] = res_b64
+    return res_b64
 
 
 def render_document_preview(doc_path: str, output_dir: str, prefix: str = "formatted_page", force_rerender: bool = False):
@@ -258,6 +265,9 @@ def render_document_preview(doc_path: str, output_dir: str, prefix: str = "forma
     pdf_path = os.path.join(output_dir, temp_pdf_name)
 
     if force_rerender:
+        keys_to_del = [k for k in _svg_cache.keys() if k.startswith(f"{output_dir}:")]
+        for k in keys_to_del:
+            _svg_cache.pop(k, None)
         for fname in os.listdir(output_dir):
             if (fname.startswith(f"{prefix}-") or fname == temp_pdf_name or fname.endswith(".pdf")) and not fname.startswith("original"):
                 try:
@@ -307,7 +317,7 @@ def render_document_preview(doc_path: str, output_dir: str, prefix: str = "forma
 
             doc = fitz.open(pdf_path)
             for i, page_obj in enumerate(doc):
-                pix = page_obj.get_pixmap(dpi=140)
+                pix = page_obj.get_pixmap(dpi=300)
                 img_path = os.path.join(output_dir, f"{prefix}-{i+1}.png")
                 pix.save(img_path)
             return True
@@ -320,7 +330,7 @@ def render_document_preview(doc_path: str, output_dir: str, prefix: str = "forma
         try:
             subprocess.run([
                 pdftoppm_bin,
-                "-r", "100",
+                "-r", "300",
                 "-png",
                 pdf_path,
                 png_prefix

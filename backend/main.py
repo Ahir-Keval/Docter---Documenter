@@ -507,32 +507,27 @@ async def get_preview(session_id: str, page: int, mode: str = "formatted", curre
 
     prefix = "original_page" if mode == "original" else "formatted_page"
 
-    # Render preview slides if available
-    render_document_preview(doc_path, session_dir, prefix=prefix)
+    # Only invoke render pipeline if preview PNG slides do not exist yet
+    has_slides = any(f.startswith(f"{prefix}-") and f.endswith(".png") for f in os.listdir(session_dir)) if os.path.exists(session_dir) else False
+    if not has_slides:
+        render_document_preview(doc_path, session_dir, prefix=prefix)
 
     img_base64 = get_page_image_base64(session_dir, page, prefix=prefix)
     total_pages = get_total_pages_count(session_dir, prefix=prefix)
-
-    return {
-        "page": page,
-        "mode": mode,
-        "total_pages": total_pages,
-        "image_base64": img_base64,
-        "format": "png"
-    }
     formatted_pages = get_total_pages_count(session_dir, prefix="formatted_page")
     original_pages = get_total_pages_count(session_dir, prefix="original_page")
     max_pages = max(formatted_pages, original_pages)
 
     return {
-        "session_id": session_id,
         "page": page,
         "mode": mode,
         "total_pages": total_pages,
         "formatted_total_pages": formatted_pages,
         "original_total_pages": original_pages,
         "max_total_pages": max_pages,
-        "image_data": img_base64
+        "image_base64": img_base64,
+        "image_data": img_base64,
+        "format": "png"
     }
 
 @app.get("/download/{session_id}")

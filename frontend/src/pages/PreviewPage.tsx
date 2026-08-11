@@ -145,7 +145,7 @@ const PreviewPage: React.FC = () => {
 
   useEffect(() => {
     fetchFormatted();
-  }, [sessionId, page, formattedTotalPages]);
+  }, [sessionId, page]);
 
   // Fetch original preview
   useEffect(() => {
@@ -179,7 +179,7 @@ const PreviewPage: React.FC = () => {
 
     fetchOriginal();
     return () => { isMounted = false; };
-  }, [sessionId, page, viewMode, originalTotalPages]);
+  }, [sessionId, page, viewMode]);
 
   // REACTIVE AUTOMATIC STYLING: Automatically re-formats document live upon selection change
   useEffect(() => {
@@ -529,22 +529,27 @@ const PreviewPage: React.FC = () => {
         </div>
 
         {/* ─── Pagination Section ─── */}
-        <div style={{ padding: '0.5rem 1rem 1rem' }}>
-          <div style={{ fontSize: '0.7rem', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.6rem', marginTop: '0.4rem' }}>
-            Navigation
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', backgroundColor: 'var(--bg-main)', padding: '0.5rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border)' }}>
-            <button
-              onClick={() => setPage(p => p - 1)} disabled={page <= 1}
-              style={{ background: 'none', border: 'none', cursor: page <= 1 ? 'not-allowed' : 'pointer', color: page <= 1 ? 'var(--text-muted)' : 'var(--primary)', padding: '0.2rem', display: 'flex', borderRadius: '4px' }}
-            ><ChevronLeft size={18} /></button>
-            <span style={{ fontWeight: 700, fontSize: '0.85rem', color: 'var(--primary)' }}>Page {page} of {maxPages}</span>
-            <button
-              onClick={() => setPage(p => Math.min(maxPages, p + 1))} disabled={page >= maxPages}
-              style={{ background: 'none', border: 'none', cursor: page >= maxPages ? 'not-allowed' : 'pointer', color: page >= maxPages ? 'var(--text-muted)' : 'var(--primary)', padding: '0.2rem', display: 'flex', borderRadius: '4px' }}
-            ><ChevronRight size={18} /></button>
-          </div>
-        </div>
+        {(() => {
+          const effectiveMaxPages = Math.max(1, formattedTotalPages, originalTotalPages, maxPages);
+          return (
+            <div style={{ padding: '0.5rem 1rem 1rem' }}>
+              <div style={{ fontSize: '0.7rem', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.6rem', marginTop: '0.4rem' }}>
+                Navigation
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', backgroundColor: 'var(--bg-main)', padding: '0.5rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border)' }}>
+                <button
+                  onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page <= 1}
+                  style={{ background: 'none', border: 'none', cursor: page <= 1 ? 'not-allowed' : 'pointer', color: page <= 1 ? 'var(--text-muted)' : 'var(--primary)', padding: '0.2rem', display: 'flex', borderRadius: '4px' }}
+                ><ChevronLeft size={18} /></button>
+                <span style={{ fontWeight: 700, fontSize: '0.85rem', color: 'var(--primary)' }}>Page {page} of {effectiveMaxPages}</span>
+                <button
+                  onClick={() => setPage(p => Math.min(effectiveMaxPages, p + 1))} disabled={page >= effectiveMaxPages}
+                  style={{ background: 'none', border: 'none', cursor: page >= effectiveMaxPages ? 'not-allowed' : 'pointer', color: page >= effectiveMaxPages ? 'var(--text-muted)' : 'var(--primary)', padding: '0.2rem', display: 'flex', borderRadius: '4px' }}
+                ><ChevronRight size={18} /></button>
+              </div>
+            </div>
+          );
+        })()}
 
         {/* ─── Download Section (sticky bottom) ─── */}
         <div style={{ marginTop: 'auto', padding: '0.75rem 1rem 1.25rem', borderTop: '1px solid var(--border)' }}>
@@ -648,7 +653,17 @@ const PreviewPage: React.FC = () => {
                 {loadingOriginal && <div style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>Rendering original draft...</div>}
                 {errorOriginal && <div style={{ color: 'var(--error)' }}>{errorOriginal}</div>}
                 {!loadingOriginal && !errorOriginal && originalSrc && (
-                  <img src={originalSrc} alt={`Original Page ${displayedOriginalPage}`} style={{ width: '100%', height: 'auto', display: 'block' }} />
+                  <img
+                    src={originalSrc}
+                    alt={`Original Page ${displayedOriginalPage}`}
+                    style={{
+                      width: '100%',
+                      height: 'auto',
+                      display: 'block',
+                      imageRendering: 'crisp-edges',
+                      WebkitFontSmoothing: 'antialiased'
+                    }}
+                  />
                 )}
               </div>
             </div>
@@ -681,7 +696,17 @@ const PreviewPage: React.FC = () => {
                 {loadingFormatted && <div style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>Rendering formatted preview...</div>}
                 {errorFormatted && <div style={{ color: 'var(--error)' }}>{errorFormatted}</div>}
                 {!loadingFormatted && !errorFormatted && formattedSrc && (
-                  <img src={formattedSrc} alt={`Formatted Page ${displayedFormattedPage}`} style={{ width: '100%', height: 'auto', display: 'block' }} />
+                  <img
+                    src={formattedSrc}
+                    alt={`Formatted Page ${displayedFormattedPage}`}
+                    style={{
+                      width: '100%',
+                      height: 'auto',
+                      display: 'block',
+                      imageRendering: 'crisp-edges',
+                      WebkitFontSmoothing: 'antialiased'
+                    }}
+                  />
                 )}
               </div>
             </div>
