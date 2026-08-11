@@ -50,17 +50,38 @@ def generate_fallback_svg_page(session_dir: str, page: int = 1, prefix: str = "f
     if os.path.exists(doc_path):
         try:
             from backend.parser.extractor import iter_block_items
+            from backend.formatter.tables import _is_layout_table
+
             for block in iter_block_items(doc):
                 if type(block).__name__ == "Table":
-                    for row in block.rows:
-                        row_cells_text = [html.escape(c.text.strip()[:40]) for c in row.cells if c.text.strip()]
-                        if row_cells_text:
-                            table_line = " | ".join(row_cells_text)
-                            lines_to_render.append({
-                                "type": "table_row",
-                                "text": table_line,
-                                "height": 22
-                            })
+                    if _is_layout_table(block):
+                        # Layout table (logos & header titles) -> render cell paragraphs cleanly
+                        for row in block.rows:
+                            for cell in row.cells:
+                                for p in cell.paragraphs:
+                                    text = p.text.strip()
+                                    if not text:
+                                        continue
+                                    escaped = html.escape(text)
+                                    is_title = any(k in text.lower() for k in ["university", "institute", "college", "established", "report", "statement"])
+                                    lines_to_render.append({
+                                        "type": "h1" if is_title else "p",
+                                        "text": escaped,
+                                        "color": accent_color if is_title else "#334155",
+                                        "font": font_family,
+                                        "height": 28 if is_title else 20
+                                    })
+                    else:
+                        # Data table -> render table rows
+                        for row in block.rows:
+                            row_cells_text = [html.escape(c.text.strip()[:40]) for c in row.cells if c.text.strip()]
+                            if row_cells_text:
+                                table_line = " | ".join(row_cells_text)
+                                lines_to_render.append({
+                                    "type": "table_row",
+                                    "text": table_line,
+                                    "height": 22
+                                })
                 elif hasattr(block, "text"):
                     p = block
                     text = p.text.strip()

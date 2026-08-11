@@ -456,14 +456,14 @@ def enforce_text_alignment_and_indentation(
             # Skip resetting left indent or forcing alignment if paragraph is CENTER or RIGHT aligned
             is_centered_or_right = block.alignment in (WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.RIGHT)
             if not is_centered_or_right:
-                target_pt = 0.0
                 try:
                     current_pt = pf.left_indent.pt if pf.left_indent is not None else 0.0
                 except Exception:
                     current_pt = 0.0
 
-                if abs(current_pt - target_pt) > 3.0:
-                    pf.left_indent = Pt(target_pt)
+                # Only reset small accidental left indents (<= 144pt / 2in); preserve intentional right-side header indents
+                if 3.0 < current_pt <= 144.0:
+                    pf.left_indent = Pt(0.0)
                     adjusted_count += 1
 
                 if role == "body_paragraph" and len(text) > 120 and "\t" not in text:
