@@ -44,6 +44,9 @@ def apply_headings(doc: Document, document_model: DocumentModel):
             continue
         if not block.text.strip():
             continue
+        if type(block._parent).__name__ == '_Cell':
+            # Skip paragraphs inside table cells to preserve layout table headers
+            continue
 
         key = block.text.strip()[:120]
         role = role_map.get(key)

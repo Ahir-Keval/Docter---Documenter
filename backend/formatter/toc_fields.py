@@ -10,8 +10,19 @@ from backend.parser.extractor import iter_block_items
 def add_toc(doc: Document, depth: int = 3):
     """
     Inserts a Table of Contents field code right after the Title or at the top of the doc.
+    Only applies to multi-section documents with at least 3 headings.
     """
     if depth <= 0:
+        return
+
+    # Count actual section headings in document
+    heading_count = 0
+    for p in doc.paragraphs:
+        if p.style and p.style.name and "heading" in p.style.name.lower() and p.text.strip():
+            heading_count += 1
+
+    if heading_count < 3:
+        # Do not insert Table of Contents into single-page forms or short reports
         return
         
     # Find insertion point (after Title, or at beginning)
