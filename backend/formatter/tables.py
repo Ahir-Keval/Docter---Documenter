@@ -56,6 +56,8 @@ def apply_tables(doc: Document, document_model: DocumentModel, template: Optiona
             # Format header cells
             for cell in table.rows[0].cells:
                 tcPr = cell._tc.get_or_add_tcPr()
+                for existing_shd in tcPr.findall(qn('w:shd')):
+                    tcPr.remove(existing_shd)
                 # Apply header shading
                 shd = parse_xml(f'<w:shd {nsdecls("w")} w:fill="{header_bg}"/>')
                 tcPr.append(shd)
@@ -75,6 +77,8 @@ def apply_tables(doc: Document, document_model: DocumentModel, template: Optiona
             for col_idx, cell in enumerate(row.cells):
                 tcPr = cell._tc.get_or_add_tcPr()
                 if row_fill:
+                    for existing_shd in tcPr.findall(qn('w:shd')):
+                        tcPr.remove(existing_shd)
                     shd = parse_xml(f'<w:shd {nsdecls("w")} w:fill="{row_fill}"/>')
                     tcPr.append(shd)
 
@@ -88,6 +92,8 @@ def apply_tables(doc: Document, document_model: DocumentModel, template: Optiona
         for row in table.rows:
             for cell in row.cells:
                 tcPr = cell._tc.get_or_add_tcPr()
+                for existing_mar in tcPr.findall(qn('w:tcMar')):
+                    tcPr.remove(existing_mar)
                 tcMar = parse_xml(
                     f'<w:tcMar {nsdecls("w")}>'
                     f'<w:top w:w="120" w:type="dxa"/>'

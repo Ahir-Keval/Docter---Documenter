@@ -37,7 +37,7 @@ def run_formatting_pipeline(
         template = custom_template
     else:
         template = get_template(template_name)  # None = native mode
-    use_native = (template is None)
+    use_native = (template is None or template_name == "Native" or (hasattr(template, 'name') and template.name == "Native"))
 
     enabled_items = {item["id"] for item in plan.get("items", []) if item.get("enabled", True)}
 
@@ -54,8 +54,8 @@ def run_formatting_pipeline(
     from backend.formatter.detect_style import detect_native_style, NativeStyleProfile
     native_profile = detect_native_style(doc, document_model)
 
-    # 2. Apply heading styles (structural — always)
-    if "fix_headings" in enabled_items:
+    # 2. Apply heading styles (structural — apply when explicit template is used or fix_headings enabled)
+    if not use_native and "fix_headings" in enabled_items:
         apply_headings(doc, document_model)
 
     # 2b. Optional: Multi-level outline numbering (1.0, 1.1, 1.1.1)
@@ -88,7 +88,7 @@ def run_formatting_pipeline(
         remove_double_spaces(doc)
         normalize_text_content(doc)
 
-        if template is not None:
+        if template is not None and not use_native:
             active_profile = NativeStyleProfile(
                 body_font=template.font_family,
                 body_font_size_pt=template.body_font_size_pt,
@@ -107,9 +107,10 @@ def run_formatting_pipeline(
         else:
             active_profile = native_profile
 
-        strip_outlier_run_formatting(doc, document_model, active_profile)
-        enforce_body_paragraph_formatting(doc, document_model, active_profile)
-        enforce_heading_formatting(doc, document_model, active_profile)
+        if not use_native:
+            strip_outlier_run_formatting(doc, document_model, active_profile)
+            enforce_body_paragraph_formatting(doc, document_model, active_profile)
+            enforce_heading_formatting(doc, document_model, active_profile)
         enforce_text_alignment_and_indentation(doc, document_model, active_profile)
 
     # 6. Apply external template typography + layout (AFTER ALL CLEANUP SO FONT SIZES REMAIN FINAL!)

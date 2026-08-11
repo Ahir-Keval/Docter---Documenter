@@ -86,8 +86,9 @@ def apply_headings(doc: Document, document_model: DocumentModel):
 
 def _strip_direct_run_formatting(paragraph: Paragraph):
     """
-    When assigning a heading style, direct run formatting (like font size, bold)
-    will override the style. Strip it so the style definition takes effect.
+    When assigning a heading style, direct run font size overrides
+    will override the style. Strip font name/size so the style definition takes effect.
+    Preserves bold/italic emphasis.
     """
     for run in paragraph.runs:
         run.font.name = None
@@ -96,6 +97,3 @@ def _strip_direct_run_formatting(paragraph: Paragraph):
             run.font.color.rgb = None
         except Exception:
             pass
-        run.bold = None
-        run.italic = None
-        run.underline = None

@@ -61,6 +61,15 @@ def apply_typography(doc: Document, document_model: DocumentModel, template: Tem
         role = role_map.get(key, "body_paragraph")
         style_name = block.style.name if block.style else ""
 
+        # Skip table cells (formatted cleanly by apply_tables)
+        if type(block._parent).__name__ == '_Cell':
+            continue
+
+        # Skip centered/right-aligned custom header badges/signatures from body size overrides
+        is_centered_or_right = block.alignment in (WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.RIGHT)
+        if is_centered_or_right and role == "body_paragraph":
+            continue
+
         if is_first_para or role == "title":
             block.paragraph_format.space_before = Pt(0)
             is_first_para = False

@@ -51,25 +51,36 @@ _ROLE_TO_LEVEL = {
 
 def remove_blank_paragraphs(doc: Document) -> int:
     """
-    Physically deletes all empty <w:p> elements from the document body XML.
-
-    The extractor skips blank paragraphs during parsing, but they survive
-    in the output .docx unless explicitly removed here. This eliminates
-    ALL extra blank lines — including consecutive blank lines between sections.
+    Safely collapses excessive blank paragraphs.
+    NEVER deletes paragraphs that contain drawings (<w:drawing>), pictures (<w:pict>),
+    embedded objects (<w:object>), symbols (<w:sym>), or page breaks (<w:br>).
+    Also preserves single blank spacing lines so vertical layout isn't destroyed.
 
     Returns: count of blank paragraphs removed.
     """
     body = doc.element.body
     to_remove = []
+    consecutive_blank = 0
 
     for para_el in body.iterchildren(qn('w:p')):
-        # A paragraph is blank if it has no text content in any w:t child
+        # Check if paragraph contains images, drawings, pictures, or breaks
+        has_media_or_break = (
+            len(para_el.xpath('.//w:drawing | .//w:pict | .//w:object | .//w:br | .//w:sym')) > 0
+        )
+        
+        # A paragraph is blank if it has no text content in any w:t child AND no media/break
         text = ''.join(
             t.text or ''
             for t in para_el.iter(qn('w:t'))
         ).strip()
-        if not text:
-            to_remove.append(para_el)
+
+        if not text and not has_media_or_break:
+            consecutive_blank += 1
+            # Keep 1st blank line for structural layout spacing; only delete 2nd+ consecutive blank lines
+            if consecutive_blank > 1:
+                to_remove.append(para_el)
+        else:
+            consecutive_blank = 0
 
     for para_el in to_remove:
         body.remove(para_el)
@@ -277,8 +288,8 @@ def enforce_body_paragraph_formatting(
                 changed = True
 
         # Alignment — only override if paragraph has an explicit (non-None) alignment
-        # that differs from the dominant. We don't force alignment on paras that inherit.
-        if block.alignment is not None and block.alignment != target_align:
+        # NEVER override CENTER or RIGHT aligned paragraphs (e.g. university titles, badges, signature fields)
+        if block.alignment is not None and block.alignment not in (WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.RIGHT) and block.alignment != target_align:
             block.alignment = target_align
             changed = True
 
@@ -442,19 +453,22 @@ def enforce_text_alignment_and_indentation(
                 adjusted_count += 1
         else:
             # Titles, headings, and body paragraphs align flush with primary left axis (0.0 pt)
-            target_pt = 0.0
-            try:
-                current_pt = pf.left_indent.pt if pf.left_indent is not None else 0.0
-            except Exception:
-                current_pt = 0.0
+            # Skip resetting left indent or forcing alignment if paragraph is CENTER or RIGHT aligned
+            is_centered_or_right = block.alignment in (WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.RIGHT)
+            if not is_centered_or_right:
+                target_pt = 0.0
+                try:
+                    current_pt = pf.left_indent.pt if pf.left_indent is not None else 0.0
+                except Exception:
+                    current_pt = 0.0
 
-            if abs(current_pt - target_pt) > 3.0:
-                pf.left_indent = Pt(target_pt)
-                adjusted_count += 1
-
-            if role == "body_paragraph" and len(text) > 120 and "\t" not in text:
-                if block.alignment != WD_ALIGN_PARAGRAPH.JUSTIFY:
-                    block.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+                if abs(current_pt - target_pt) > 3.0:
+                    pf.left_indent = Pt(target_pt)
                     adjusted_count += 1
+
+                if role == "body_paragraph" and len(text) > 120 and "\t" not in text:
+                    if block.alignment is None or block.alignment == WD_ALIGN_PARAGRAPH.LEFT:
+                        block.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+                        adjusted_count += 1
 
     return adjusted_count
