@@ -38,11 +38,20 @@ export const InteractiveStorytelling: React.FC = () => {
     }
   };
 
+  const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
+
   useEffect(() => {
+    const handleResize = () => setIsMobile(window.innerWidth < 768);
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  useEffect(() => {
+    if (isMobile) return; // Skip GSAP ScrollTrigger timeline pin on mobile
+
     const ctx = gsap.context(() => {
-      const isMobile = window.innerWidth <= 768;
-      const moveX = isMobile ? '3vw' : '16vw';
-      const endPin = isMobile ? '+=2800' : '+=5200';
+      const moveX = '16vw';
+      const endPin = '+=5200';
 
       // Pinned GSAP ScrollTrigger timeline contained strictly within this section
       const tl = gsap.timeline({
@@ -69,14 +78,14 @@ export const InteractiveStorytelling: React.FC = () => {
       // Document movement animation across pinned stages inside container
       tl.to(docSheetRef.current, {
         x: moveX,
-        rotationZ: isMobile ? 1 : 3,
+        rotationZ: 3,
         scale: 0.96,
         duration: 1.5,
         ease: 'power1.inOut'
       })
       .to(docSheetRef.current, {
         x: `-${moveX}`,
-        rotationZ: isMobile ? -1 : -3,
+        rotationZ: -3,
         scale: 1.04,
         duration: 1.5,
         ease: 'power1.inOut'
@@ -104,23 +113,31 @@ export const InteractiveStorytelling: React.FC = () => {
               if (p > 0.82) labels.push('Table Grid');
               setOcrLabels(labels);
             }
-          },
-          '<'
+          }, 0.5
         );
       }
 
-      tl.to(docSheetRef.current, {
-        scale: 1.06,
+      // AI Icon progress counter
+      tl.to({}, {
         duration: 1.5,
         onUpdate: function() {
-          setAiIconProgress(Math.floor(this.progress() * 6));
+          setAiIconProgress(Math.floor(this.progress() * 5));
         }
-      });
-
+      }, 1.8);
     }, storyContainerRef);
 
     return () => ctx.revert();
-  }, []);
+  }, [isMobile]);
+
+  const PIPELINE_STAGES = [
+    { id: 1, name: '1. Raw Draft' },
+    { id: 2, name: '2. OCR Scan' },
+    { id: 3, name: '3. AI Vectors' },
+    { id: 4, name: '4. Grid Guides' },
+    { id: 5, name: '5. Typography' },
+    { id: 6, name: '6. Lists & Tables' },
+    { id: 7, name: '7. Final Result' },
+  ];
 
   return (
     <div
@@ -128,16 +145,50 @@ export const InteractiveStorytelling: React.FC = () => {
       style={{
         position: 'relative',
         width: '100%',
-        height: '100vh',
+        height: isMobile ? 'auto' : '100vh',
         backgroundColor: 'var(--bg-main)',
         color: 'var(--primary)',
-        overflow: 'hidden',
+        overflow: isMobile ? 'visible' : 'hidden',
         borderTop: '1px solid var(--border)',
+        paddingTop: isMobile ? '2rem' : 0,
+        paddingBottom: isMobile ? '3rem' : 0,
         zIndex: 10,
       }}
     >
+      {/* MOBILE STAGE TABS BAR */}
+      {isMobile && (
+        <div style={{ padding: '0 1rem', marginBottom: '1.25rem' }}>
+          <div style={{ fontSize: '0.75rem', fontWeight: 800, color: 'var(--accent)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.6rem' }}>
+            ⚡ Tap Stage to Explore AI Pipeline ({activeStage}/7):
+          </div>
+          <div style={{ display: 'flex', gap: '0.45rem', overflowX: 'auto', paddingBottom: '0.5rem', scrollbarWidth: 'none' }}>
+            {PIPELINE_STAGES.map((stg) => (
+              <button
+                key={stg.id}
+                onClick={() => setActiveStage(stg.id)}
+                style={{
+                  padding: '0.4rem 0.8rem',
+                  borderRadius: '20px',
+                  fontSize: '0.8rem',
+                  fontWeight: 700,
+                  backgroundColor: activeStage === stg.id ? 'var(--accent)' : 'white',
+                  color: activeStage === stg.id ? 'white' : 'var(--primary)',
+                  border: `1px solid ${activeStage === stg.id ? 'var(--accent)' : 'var(--border)'}`,
+                  whiteSpace: 'nowrap',
+                  cursor: 'pointer',
+                  boxShadow: activeStage === stg.id ? '0 4px 12px rgba(59,130,246,0.3)' : 'none',
+                  transition: 'all 0.15s ease'
+                }}
+              >
+                {stg.name}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* 2-COLUMN LAYOUT: LEFT SIDE DETAILED TEXT STAGES, RIGHT SIDE FLOATING DOCUMENT */}
-      <div className="interactive-story-container" style={{ maxWidth: '1240px', height: '100%', margin: '0 auto', padding: '2rem 1.5rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '3rem', position: 'relative' }}>
+      <div className="interactive-story-container" style={{ maxWidth: '1240px', height: isMobile ? 'auto' : '100%', margin: '0 auto', padding: isMobile ? '0 1rem' : '2rem 1.5rem', display: 'flex', flexDirection: isMobile ? 'column' : 'row', alignItems: 'center', justifyContent: 'space-between', gap: isMobile ? '1.5rem' : '3rem', position: 'relative' }}>
         
         {/* LEFT STAGE CONTENT PANEL */}
         <div style={{ flex: 1, maxWidth: '540px', zIndex: 20 }}>

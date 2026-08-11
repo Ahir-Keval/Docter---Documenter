@@ -749,6 +749,34 @@ const PreviewPage: React.FC = () => {
           )}
 
         </div>
+
+        {/* Mobile Sticky Bottom Pagination Bar */}
+        <div className="mobile-only" style={{
+          position: 'sticky', bottom: 0, left: 0, right: 0, zIndex: 90,
+          backgroundColor: 'white', borderTop: '1px solid var(--border)',
+          padding: '0.65rem 1rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+          boxShadow: '0 -4px 16px rgba(0,0,0,0.08)'
+        }}>
+          <button
+            onClick={() => setPage(p => Math.max(1, p - 1))}
+            disabled={page <= 1}
+            className="btn btn-secondary"
+            style={{ padding: '0.45rem 0.85rem', fontSize: '0.82rem', gap: '0.2rem' }}
+          >
+            <ChevronLeft size={16} /> Prev
+          </button>
+          <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--primary)' }}>
+            Page {page} of {maxPages}
+          </span>
+          <button
+            onClick={() => setPage(p => Math.min(maxPages, p + 1))}
+            disabled={page >= maxPages}
+            className="btn btn-secondary"
+            style={{ padding: '0.45rem 0.85rem', fontSize: '0.82rem', gap: '0.2rem' }}
+          >
+            Next <ChevronRight size={16} />
+          </button>
+        </div>
       </div>
 
       {/* Full Page High-Res Lightbox Modal */}
