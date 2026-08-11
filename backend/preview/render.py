@@ -6,8 +6,10 @@ import shutil
 import uuid
 import html
 import math
+import re
 
 _soffice_lock = threading.Lock()
+BULLET_PREFIX_RE = re.compile(r'^\s*([•\-\*o\u2022\u2023\u25cf\u25cb\u25a0\u2013\u2014]|\(\d+\)|\d+[\.\)])\s*')
 
 def generate_fallback_svg_page(session_dir: str, page: int = 1, prefix: str = "formatted_page") -> str:
     """
@@ -53,7 +55,7 @@ def generate_fallback_svg_page(session_dir: str, page: int = 1, prefix: str = "f
                 style_name = (p.style.name or "").lower()
                 is_heading1 = "heading 1" in style_name or "title" in style_name
                 is_heading2 = "heading 2" in style_name or "heading 3" in style_name
-                is_bullet = "list" in style_name or text.startswith("•") or text.startswith("-") or (len(text) > 2 and text[0].isdigit() and text[1] in [".", ")"])
+                is_bullet = "list" in style_name or bool(BULLET_PREFIX_RE.match(text))
                 is_toc = "table of contents" in text.lower() or "toc" in style_name
 
                 escaped = html.escape(text)
@@ -82,7 +84,7 @@ def generate_fallback_svg_page(session_dir: str, page: int = 1, prefix: str = "f
                             "height": 32
                         })
                     elif is_bullet:
-                        clean_bullet = escaped.lstrip("•- ").strip()
+                        clean_bullet = BULLET_PREFIX_RE.sub('', escaped).strip()
                         words = clean_bullet.split()
                         line = ""
                         bullet_lines = []

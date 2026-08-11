@@ -280,13 +280,13 @@ const BatchUploadPage: React.FC = () => {
               </button>
 
               {batchProgress.completed > 0 && (
-                <a
-                  href={apiClient.getBatchZipDownloadUrl(batchId)}
+                <button
+                  onClick={() => apiClient.downloadFile(apiClient.getBatchZipDownloadUrl(batchId), `batch_${batchId.slice(0, 8)}.zip`).catch((err) => alert('Download failed: ' + err.message))}
                   className="btn btn-primary"
-                  style={{ gap: '0.5rem', backgroundColor: '#059669', borderColor: '#059669', textDecoration: 'none' }}
+                  style={{ gap: '0.5rem', backgroundColor: '#059669', borderColor: '#059669', cursor: 'pointer' }}
                 >
                   <FolderArchive size={18} /> Download All Formatted (.ZIP)
-                </a>
+                </button>
               )}
             </div>
 

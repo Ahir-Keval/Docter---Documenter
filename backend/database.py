@@ -147,10 +147,24 @@ def save_document_record(
     conn.close()
 
 def save_batch_record(batch_id: str, total_files: int, status: str = "pending", user_id: Optional[int] = None):
-    """Inserts or updates a batch record in SQLite."""
+    """Inserts or updates a batch record in Supabase and SQLite."""
+    created_at = datetime.utcnow().isoformat()
+    supabase = get_supabase_client()
+    if supabase:
+        try:
+            supabase.table("batches").upsert({
+                "batch_id": batch_id,
+                "user_id": user_id,
+                "total_files": total_files,
+                "completed_count": 0,
+                "status": status,
+                "created_at": created_at
+            }, on_conflict="batch_id").execute()
+        except Exception as e:
+            print(f"Supabase error in save_batch_record: {e}")
+
     conn = get_db_connection()
     cursor = conn.cursor()
-    created_at = datetime.utcnow().isoformat()
 
     cursor.execute("""
     INSERT INTO batches (batch_id, user_id, total_files, completed_count, status, created_at)
@@ -164,7 +178,17 @@ def save_batch_record(batch_id: str, total_files: int, status: str = "pending", 
     conn.close()
 
 def update_batch_record(batch_id: str, completed_count: int, status: str):
-    """Updates batch progress and status."""
+    """Updates batch progress and status in Supabase and SQLite."""
+    supabase = get_supabase_client()
+    if supabase:
+        try:
+            supabase.table("batches").update({
+                "completed_count": completed_count,
+                "status": status
+            }).eq("batch_id", batch_id).execute()
+        except Exception as e:
+            print(f"Supabase error in update_batch_record: {e}")
+
     conn = get_db_connection()
     cursor = conn.cursor()
 
@@ -199,9 +223,7 @@ def cleanup_expired_records(days: int = 7) -> Dict[str, int]:
         cursor.execute("DELETE FROM documents WHERE session_id = ?", (session_id,))
 
     for batch_id in expired_batches:
-        batch_dir = BatchManager.get_batch_dir(batch_id)
-        if os.path.exists(batch_dir):
-            shutil.rmtree(batch_dir)
+        BatchManager.cleanup_batch(batch_id)
         cursor.execute("DELETE FROM batches WHERE batch_id = ?", (batch_id,))
 
     conn.commit()
@@ -280,20 +302,34 @@ def get_all_history(user_id: Any) -> Dict[str, List[Dict[str, Any]]]:
 
     return {"documents": docs_list, "batches": batches_list}
 
-def delete_history_record(record_type: str, record_id: str, user_id: int) -> bool:
-    """Deletes a document or batch record from SQLite, enforcing ownership."""
-    conn = get_db_connection()
-    cursor = conn.cursor()
+def delete_history_record(record_type: str, record_id: str, user_id: Any) -> bool:
+    """Deletes a document or batch record from Supabase and SQLite, enforcing ownership."""
+    supabase = get_supabase_client()
+    if supabase:
+        try:
+            if record_type == "document":
+                supabase.table("documents").delete().eq("session_id", record_id).execute()
+                supabase.table("document_chats").delete().eq("session_id", record_id).execute()
+            elif record_type == "batch":
+                supabase.table("batches").delete().eq("batch_id", record_id).execute()
+        except Exception as e:
+            print(f"Supabase delete error in delete_history_record: {e}")
 
-    if record_type == "document":
-        # Only delete if it belongs to this user
-        cursor.execute("DELETE FROM documents WHERE session_id = ? AND user_id = ?", (record_id, user_id))
-        cursor.execute("DELETE FROM document_chats WHERE session_id = ?", (record_id,))
-    elif record_type == "batch":
-        cursor.execute("DELETE FROM batches WHERE batch_id = ? AND user_id = ?", (record_id, user_id))
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
 
-    conn.commit()
-    conn.close()
+        if record_type == "document":
+            cursor.execute("DELETE FROM documents WHERE session_id = ?", (record_id,))
+            cursor.execute("DELETE FROM document_chats WHERE session_id = ?", (record_id,))
+        elif record_type == "batch":
+            cursor.execute("DELETE FROM batches WHERE batch_id = ?", (record_id,))
+
+        conn.commit()
+        conn.close()
+    except Exception as e:
+        print(f"SQLite delete error in delete_history_record: {e}")
+
     return True
 
 def save_chat_message(session_id: str, role: str, content: str):

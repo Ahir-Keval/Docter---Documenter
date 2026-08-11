@@ -246,21 +246,21 @@ const HistoryPage: React.FC = () => {
                         <Eye size={15} /> Preview & Edit
                       </button>
 
-                      <a
-                        href={apiClient.getDownloadUrl(doc.session_id)}
+                      <button
+                        onClick={() => apiClient.downloadFile(apiClient.getDownloadUrl(doc.session_id), doc.filename || 'document.docx').catch((err) => alert('Download failed: ' + err.message))}
                         className="btn btn-secondary"
-                        style={{ padding: '0.4rem 0.75rem', fontSize: '0.85rem', textDecoration: 'none', gap: '0.3rem' }}
+                        style={{ padding: '0.4rem 0.75rem', fontSize: '0.85rem', gap: '0.3rem', cursor: 'pointer' }}
                       >
                         <Download size={15} /> DOCX
-                      </a>
+                      </button>
 
-                      <a
-                        href={apiClient.getPdfDownloadUrl(doc.session_id)}
+                      <button
+                        onClick={() => apiClient.downloadFile(apiClient.getPdfDownloadUrl(doc.session_id), `${doc.filename?.replace(/\.[^/.]+$/, '') || 'document'}.pdf`).catch((err) => alert('Download failed: ' + err.message))}
                         className="btn btn-secondary"
-                        style={{ padding: '0.4rem 0.75rem', fontSize: '0.85rem', textDecoration: 'none', gap: '0.3rem' }}
+                        style={{ padding: '0.4rem 0.75rem', fontSize: '0.85rem', gap: '0.3rem', cursor: 'pointer' }}
                       >
                         <Download size={15} /> PDF
-                      </a>
+                      </button>
 
                       <button
                         onClick={() => setDeleteTarget({ type: 'document', id: doc.session_id, name: doc.filename })}
@@ -321,13 +321,13 @@ const HistoryPage: React.FC = () => {
                         {b.completed_count} / {b.total_files} Formatted
                       </span>
 
-                      <a
-                        href={apiClient.getBatchZipDownloadUrl(b.batch_id)}
+                      <button
+                        onClick={() => apiClient.downloadFile(apiClient.getBatchZipDownloadUrl(b.batch_id), `batch_${b.batch_id.slice(0, 8)}.zip`).catch((err) => alert('Download failed: ' + err.message))}
                         className="btn btn-primary"
-                        style={{ padding: '0.4rem 0.85rem', fontSize: '0.85rem', textDecoration: 'none', gap: '0.4rem', backgroundColor: '#059669', borderColor: '#059669' }}
+                        style={{ padding: '0.4rem 0.85rem', fontSize: '0.85rem', gap: '0.4rem', backgroundColor: '#059669', borderColor: '#059669', cursor: 'pointer' }}
                       >
                         <FolderArchive size={16} /> Download .ZIP
-                      </a>
+                      </button>
 
                       <button
                         onClick={() => setDeleteTarget({ type: 'batch', id: b.batch_id, name: `Batch (${b.total_files} files)` })}

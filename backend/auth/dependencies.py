@@ -1,5 +1,5 @@
 from typing import Optional
-from fastapi import Cookie, Header, HTTPException, status
+from fastapi import Cookie, Header, HTTPException, Query, status
 from backend.auth.jwt_utils import decode_access_token
 from backend.auth.user_db import get_user_by_id
 
@@ -7,16 +7,19 @@ from backend.auth.user_db import get_user_by_id
 def get_current_user(
     authorization: Optional[str] = Header(default=None),
     access_token: Optional[str] = Cookie(default=None),
+    token: Optional[str] = Query(default=None),
 ) -> dict:
     """
     FastAPI dependency — extracts and validates the JWT from either
-    the Authorization Bearer header or the HttpOnly cookie.
+    the Authorization Bearer header, HttpOnly cookie, or query parameter.
     """
-    token = None
+    user_token = None
     if authorization and authorization.startswith("Bearer "):
-        token = authorization.split(" ")[1].strip()
+        user_token = authorization.split(" ")[1].strip()
     elif access_token:
-        token = access_token
+        user_token = access_token
+    elif token:
+        user_token = token
 
     credentials_exc = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
@@ -24,10 +27,10 @@ def get_current_user(
         headers={"WWW-Authenticate": "Bearer"},
     )
 
-    if not token:
+    if not user_token:
         raise credentials_exc
 
-    payload = decode_access_token(token)
+    payload = decode_access_token(user_token)
     if payload is None:
         raise credentials_exc
 

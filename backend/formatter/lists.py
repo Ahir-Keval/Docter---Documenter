@@ -116,18 +116,27 @@ def apply_lists(doc: Document, document_model: DocumentModel):
 
 
 def _strip_manual_bullet(paragraph: Paragraph):
-    """Removes manual bullet/number prefix from the paragraph text cleanly."""
+    """Removes manual bullet/number prefix from the paragraph text cleanly across runs."""
     full_text = paragraph.text
     match = MANUAL_LIST_PREFIX_PATTERN.match(full_text)
     if not match:
         return
 
-    # Extract clean text without manual bullet/number prefix
-    cleaned_text = MANUAL_LIST_PREFIX_PATTERN.sub('', full_text, count=1)
-    
+    prefix_len = len(match.group(0))
+    to_remove = prefix_len
+
     if paragraph.runs:
-        paragraph.runs[0].text = cleaned_text
-        for run in paragraph.runs[1:]:
-            run.text = ""
+        for run in paragraph.runs:
+            if to_remove <= 0:
+                break
+            r_text = run.text
+            if not r_text:
+                continue
+            if len(r_text) <= to_remove:
+                to_remove -= len(r_text)
+                run.text = ""
+            else:
+                run.text = r_text[to_remove:]
+                to_remove = 0
     else:
-        paragraph.text = cleaned_text
+        paragraph.text = MANUAL_LIST_PREFIX_PATTERN.sub('', full_text, count=1)

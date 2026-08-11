@@ -837,6 +837,9 @@ async def delete_history(record_type: str, record_id: str, current_user: dict = 
     delete_history_record(record_type, record_id, user_id=current_user["id"])
     if record_type == "document":
         SessionManager.cleanup_session(record_id)
+    elif record_type == "batch":
+        from backend.storage.batch import BatchManager
+        BatchManager.cleanup_batch(record_id)
     return {"status": "success", "message": "Record deleted"}
 
 

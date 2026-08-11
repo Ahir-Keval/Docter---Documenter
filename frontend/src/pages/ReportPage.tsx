@@ -18,7 +18,7 @@ const CHANGE_TYPE_COLORS: Record<string, { bg: string; text: string; label: stri
 
 const ReportPage: React.FC = () => {
   const navigate = useNavigate();
-  const { sessionId, report, setReport } = useAppStore();
+  const { sessionId, filename, report, setReport } = useAppStore();
   const [loading, setLoading] = useState(!report);
   const [error, setError] = useState<string | null>(null);
   const [changes, setChanges] = useState<ChangeRecord[]>([]);
@@ -60,12 +60,20 @@ const ReportPage: React.FC = () => {
     return <div className="container flex-center" style={{ minHeight: '60vh', color: 'var(--error)' }}>{error}</div>;
   }
 
-  const handleDownload = () => {
-    window.location.href = apiClient.getDownloadUrl(sessionId!);
+  const handleDownload = async () => {
+    try {
+      await apiClient.downloadFile(apiClient.getDownloadUrl(sessionId!), `${filename || 'formatted'}.docx`);
+    } catch (err: any) {
+      alert('Failed to download document: ' + err.message);
+    }
   };
 
-  const handleDownloadPdf = () => {
-    window.location.href = apiClient.getPdfDownloadUrl(sessionId!);
+  const handleDownloadPdf = async () => {
+    try {
+      await apiClient.downloadFile(apiClient.getPdfDownloadUrl(sessionId!), `${filename || 'formatted'}.pdf`);
+    } catch (err: any) {
+      alert('Failed to download PDF: ' + err.message);
+    }
   };
 
   const stats = [

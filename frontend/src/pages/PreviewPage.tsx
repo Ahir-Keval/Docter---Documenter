@@ -223,12 +223,20 @@ const PreviewPage: React.FC = () => {
 
   if (!sessionId) return <Navigate to="/" replace />;
 
-  const handleDownload = () => {
-    window.location.href = apiClient.getDownloadUrl(sessionId);
+  const handleDownload = async () => {
+    try {
+      await apiClient.downloadFile(apiClient.getDownloadUrl(sessionId), `${filename || 'formatted'}.docx`);
+    } catch (err: any) {
+      alert('Failed to download document: ' + err.message);
+    }
   };
 
-  const handleDownloadPdf = () => {
-    window.location.href = apiClient.getPdfDownloadUrl(sessionId);
+  const handleDownloadPdf = async () => {
+    try {
+      await apiClient.downloadFile(apiClient.getPdfDownloadUrl(sessionId), `${filename || 'formatted'}.pdf`);
+    } catch (err: any) {
+      alert('Failed to download PDF: ' + err.message);
+    }
   };
 
   const displayedFormattedPage = Math.min(page, formattedTotalPages);

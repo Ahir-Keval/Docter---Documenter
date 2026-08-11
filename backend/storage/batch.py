@@ -102,3 +102,18 @@ class BatchManager:
                     zip_file.write(pdf_path, f"{base_name}_formatted.pdf")
 
         return zip_path
+
+    @staticmethod
+    def cleanup_batch(batch_id: str):
+        """Clean up batch directory and all associated session directories."""
+        batch_dir = BatchManager.get_batch_dir(batch_id)
+        metadata = BatchManager.get_batch_metadata(batch_id)
+        for item in metadata.get("items", []):
+            session_id = item.get("session_id")
+            if session_id:
+                SessionManager.cleanup_session(session_id)
+        if os.path.exists(batch_dir):
+            try:
+                shutil.rmtree(batch_dir, ignore_errors=True)
+            except Exception:
+                pass

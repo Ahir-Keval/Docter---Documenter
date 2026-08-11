@@ -253,11 +253,45 @@ export const apiClient = {
   },
   
   getDownloadUrl(sessionId: string): string {
-    return `${API_BASE}/download/${sessionId}`;
+    const token = localStorage.getItem('auth_token');
+    const authQuery = token ? `?token=${encodeURIComponent(token)}` : '';
+    return `${API_BASE}/download/${sessionId}${authQuery}`;
   },
   
   getPdfDownloadUrl(sessionId: string): string {
-    return `${API_BASE}/download-pdf/${sessionId}`;
+    const token = localStorage.getItem('auth_token');
+    const authQuery = token ? `?token=${encodeURIComponent(token)}` : '';
+    return `${API_BASE}/download-pdf/${sessionId}${authQuery}`;
+  },
+
+  async downloadFile(url: string, defaultFilename?: string): Promise<void> {
+    const res = await apiFetch(url);
+    if (!res.ok) {
+      let errorMsg = `Download failed with status ${res.status}`;
+      try {
+        const text = await res.text();
+        const data = JSON.parse(text);
+        if (data.detail) errorMsg = data.detail;
+      } catch {}
+      throw new Error(errorMsg);
+    }
+    const blob = await res.blob();
+    const disposition = res.headers.get('content-disposition');
+    let filename = defaultFilename || 'download';
+    if (disposition && disposition.includes('filename=')) {
+      const match = disposition.match(/filename=["']?([^"';]+)["']?/);
+      if (match && match[1]) {
+        filename = match[1];
+      }
+    }
+    const blobUrl = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = blobUrl;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.URL.revokeObjectURL(blobUrl);
   },
 
   async uploadBatchFiles(files: File[]): Promise<{
@@ -308,7 +342,9 @@ export const apiClient = {
   },
 
   getBatchZipDownloadUrl(batchId: string): string {
-    return `${API_BASE}/batch/download-zip/${batchId}`;
+    const token = localStorage.getItem('auth_token');
+    const authQuery = token ? `?token=${encodeURIComponent(token)}` : '';
+    return `${API_BASE}/batch/download-zip/${batchId}${authQuery}`;
   },
 
   async getHistory(): Promise<{
