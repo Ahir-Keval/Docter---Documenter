@@ -1,6 +1,7 @@
 from docx.document import Document
 from docx.shared import Pt, RGBColor
 from docx.text.paragraph import Paragraph
+from docx.enum.text import WD_ALIGN_PARAGRAPH
 from backend.templates.base import TemplateConfig
 from backend.parser.models import DocumentModel
 from backend.parser.extractor import iter_block_items
@@ -63,6 +64,10 @@ def apply_typography(doc: Document, document_model: DocumentModel, template: Tem
 
         # Skip table cells (formatted cleanly by apply_tables)
         if type(block._parent).__name__ == '_Cell':
+            continue
+            
+        # Skip layout paragraphs with drawings/shapes
+        if block._p is not None and len(block._p.xpath('.//w:drawing | .//w:pict | .//w:object')) > 0:
             continue
 
         # Skip centered/right-aligned custom header badges/signatures from body size overrides

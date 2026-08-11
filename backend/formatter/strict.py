@@ -44,6 +44,11 @@ _ROLE_TO_LEVEL = {
     "heading_3": "heading_3",
 }
 
+def _has_media_or_shapes(paragraph: Paragraph) -> bool:
+    """Returns True if the paragraph contains drawings, pictures, objects, or shapes."""
+    if paragraph._p is None:
+        return False
+    return len(paragraph._p.xpath('.//w:drawing | .//w:pict | .//w:object')) > 0
 
 # ---------------------------------------------------------------------------
 # 1. Remove blank paragraphs
@@ -103,6 +108,9 @@ def remove_double_spaces(doc: Document) -> int:
     fixed_count = 0
 
     for para in doc.paragraphs:
+        # Skip table cell paragraphs and layout anchor paragraphs
+        if type(para._parent).__name__ == '_Cell' or _has_media_or_shapes(para):
+            continue
         for run in para.runs:
             if not run.text:
                 continue
@@ -132,6 +140,9 @@ def normalize_text_content(doc: Document) -> int:
     """
     fixed = 0
     for para in doc.paragraphs:
+        # Skip table cell paragraphs and layout anchor paragraphs
+        if type(para._parent).__name__ == '_Cell' or _has_media_or_shapes(para):
+            continue
         runs = [r for r in para.runs if r.text]
         if not runs:
             continue
@@ -187,6 +198,9 @@ def strip_outlier_run_formatting(
 
     for block in iter_block_items(doc):
         if not isinstance(block, Paragraph):
+            continue
+        # Skip paragraphs inside table cells (layout headers, logo cells, etc.)
+        if type(block._parent).__name__ == '_Cell' or _has_media_or_shapes(block):
             continue
         style_name = block.style.name if block.style else ""
         if style_name.startswith("List") or style_name.startswith("Heading") or style_name in ("Title", "Subtitle"):
@@ -248,6 +262,9 @@ def enforce_body_paragraph_formatting(
 
     for block in iter_block_items(doc):
         if not isinstance(block, Paragraph):
+            continue
+        # Skip paragraphs inside table cells (layout headers, logo cells, etc.)
+        if type(block._parent).__name__ == '_Cell' or _has_media_or_shapes(block):
             continue
         style_name = block.style.name if block.style else ""
         if style_name.startswith("List") or style_name.startswith("Heading") or style_name in ("Title", "Subtitle"):
@@ -330,6 +347,9 @@ def enforce_heading_formatting(
     is_first_heading = True
     for block in iter_block_items(doc):
         if not isinstance(block, Paragraph):
+            continue
+        # Skip paragraphs inside table cells (layout headers, logo cells, etc.)
+        if type(block._parent).__name__ == '_Cell' or _has_media_or_shapes(block):
             continue
         text_key = block.text.strip()[:120]
         role = heading_role_map.get(text_key)
@@ -416,6 +436,10 @@ def enforce_text_alignment_and_indentation(
         if not isinstance(block, Paragraph):
             if type(block).__name__ == "Table":
                 current_index += 1
+            continue
+
+        # Skip paragraphs inside table cells (layout headers, logo cells, etc.)
+        if type(block._parent).__name__ == '_Cell' or _has_media_or_shapes(block):
             continue
 
         text = block.text.strip()

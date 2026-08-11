@@ -47,6 +47,10 @@ def apply_headings(doc: Document, document_model: DocumentModel):
         if type(block._parent).__name__ == '_Cell':
             # Skip paragraphs inside table cells to preserve layout table headers
             continue
+            
+        # Skip layout paragraphs that have drawings, pictures, objects, or shapes
+        if block._p is not None and len(block._p.xpath('.//w:drawing | .//w:pict | .//w:object')) > 0:
+            continue
 
         key = block.text.strip()[:120]
         role = role_map.get(key)
