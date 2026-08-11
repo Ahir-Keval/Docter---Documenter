@@ -228,6 +228,7 @@ const BatchUploadPage: React.FC = () => {
                   key={item.session_id} 
                   style={{ 
                     display: 'flex', justifyContent: 'space-between', alignItems: 'center', 
+                    flexWrap: 'wrap', gap: '0.5rem',
                     padding: '0.85rem 1.1rem', borderRadius: 'var(--radius-md)', 
                     backgroundColor: 'var(--bg-panel)', border: '1px solid var(--border)' 
                   }}

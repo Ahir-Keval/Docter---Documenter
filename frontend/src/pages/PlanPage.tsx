@@ -129,7 +129,7 @@ const PlanPage: React.FC = () => {
           Review the document audit score and select formatting improvements.
         </p>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '2rem', marginBottom: '3rem' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: window.innerWidth <= 768 ? '1fr' : '1fr 2fr', gap: '2rem', marginBottom: '3rem' }}>
           
           {/* Left Column: Health Score & Structure Summary */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>

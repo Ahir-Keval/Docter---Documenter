@@ -63,8 +63,8 @@ const LoginPage: React.FC = () => {
           </p>
         </div>
 
-        <div className="card card-static" style={{ padding: '2rem' }}>
-          <div style={{ marginBottom: '1.5rem', display: 'flex', justifyContent: 'center' }}>
+        <div className="card card-static" style={{ padding: '1.5rem 1.25rem' }}>
+          <div style={{ marginBottom: '1.5rem', display: 'flex', justifyContent: 'center', width: '100%', overflow: 'hidden' }}>
             <GoogleLogin
               onSuccess={async (credentialResponse) => {
                 if (credentialResponse.credential) {
@@ -86,7 +86,7 @@ const LoginPage: React.FC = () => {
               theme="outline"
               size="large"
               shape="rectangular"
-              width="356px"
+              width={window.innerWidth <= 480 ? "270px" : "330px"}
             />
           </div>
 

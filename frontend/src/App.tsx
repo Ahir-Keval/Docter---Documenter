@@ -56,7 +56,7 @@ function Header() {
           </Link>
 
           {currentUser && (
-            <nav style={{ display: 'flex', alignItems: 'center', gap: '1.25rem' }}>
+            <nav className="header-nav-list" style={{ display: 'flex', alignItems: 'center', gap: '1.25rem' }}>
               <Link 
                 to="/batch" 
                 className="nav-item-link"
@@ -139,7 +139,7 @@ function Header() {
                     {(currentUser.full_name || currentUser.email).charAt(0).toUpperCase()}
                   </div>
                 )}
-                <span>{currentUser.full_name || currentUser.email.split('@')[0]}</span>
+                <span className="header-user-name">{currentUser.full_name || currentUser.email.split('@')[0]}</span>
               </Link>
               <Link to="/settings" className="btn btn-secondary" style={{ padding: '0.55rem', borderRadius: '50%' }} title="Settings">
                 <SettingsIcon size={18} />

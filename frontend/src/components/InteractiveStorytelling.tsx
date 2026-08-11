@@ -137,7 +137,7 @@ export const InteractiveStorytelling: React.FC = () => {
       }}
     >
       {/* 2-COLUMN LAYOUT: LEFT SIDE DETAILED TEXT STAGES, RIGHT SIDE FLOATING DOCUMENT */}
-      <div style={{ maxWidth: '1240px', height: '100%', margin: '0 auto', padding: '2rem 1.5rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '3rem', position: 'relative' }}>
+      <div className="interactive-story-container" style={{ maxWidth: '1240px', height: '100%', margin: '0 auto', padding: '2rem 1.5rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '3rem', position: 'relative' }}>
         
         {/* LEFT STAGE CONTENT PANEL */}
         <div style={{ flex: 1, maxWidth: '540px', zIndex: 20 }}>
