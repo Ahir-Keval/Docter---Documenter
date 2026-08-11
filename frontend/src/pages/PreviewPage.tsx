@@ -659,9 +659,7 @@ const PreviewPage: React.FC = () => {
                     style={{
                       width: '100%',
                       height: 'auto',
-                      display: 'block',
-                      imageRendering: 'crisp-edges',
-                      WebkitFontSmoothing: 'antialiased'
+                      display: 'block'
                     }}
                   />
                 )}
@@ -702,9 +700,7 @@ const PreviewPage: React.FC = () => {
                     style={{
                       width: '100%',
                       height: 'auto',
-                      display: 'block',
-                      imageRendering: 'crisp-edges',
-                      WebkitFontSmoothing: 'antialiased'
+                      display: 'block'
                     }}
                   />
                 )}

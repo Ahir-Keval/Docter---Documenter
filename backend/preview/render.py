@@ -235,7 +235,7 @@ def generate_fallback_svg_page(session_dir: str, page: int = 1, prefix: str = "f
 
     elements_str = "\n".join(elements_svg)
 
-    svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1600" viewBox="0 0 600 800" text-rendering="geometricPrecision" shape-rendering="geometricPrecision">
+    svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800" viewBox="0 0 600 800">
         <rect width="600" height="800" fill="#ffffff" rx="4" ry="4"/>
         <rect x="15" y="15" width="570" height="770" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" rx="3" ry="3"/>
         
