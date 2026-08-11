@@ -17,11 +17,14 @@ def apply_typography(doc: Document, document_model: DocumentModel, template: Tem
     and directly to paragraph runs to guarantee exact visual application.
     """
     # 1. Update style definitions
-    normal_style = doc.styles['Normal']
-    normal_style.font.name = template.font_family
-    normal_style.font.size = Pt(template.body_font_size_pt)
-    normal_style.paragraph_format.line_spacing = template.line_spacing
-    normal_style.paragraph_format.space_after = Pt(6)
+    try:
+        normal_style = doc.styles['Normal']
+        normal_style.font.name = template.font_family
+        normal_style.font.size = Pt(template.body_font_size_pt)
+        normal_style.paragraph_format.line_spacing = template.line_spacing
+        normal_style.paragraph_format.space_after = Pt(6)
+    except KeyError:
+        pass
     
     heading_roles = ["title", "heading_1", "heading_2", "heading_3"]
     for role in heading_roles:

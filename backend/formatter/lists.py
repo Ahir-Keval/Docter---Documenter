@@ -5,6 +5,7 @@ from docx.enum.text import WD_ALIGN_PARAGRAPH
 from backend.parser.models import DocumentModel, ElementModel
 from backend.parser.extractor import iter_block_items
 from docx.text.paragraph import Paragraph
+from backend.formatter.headings import safe_set_style
 
 MANUAL_LIST_PREFIX_PATTERN = re.compile(r'^\s*([•\-\*o\u2022\u2023\u25cf\u25cb\u25a0\u2013\u2014]|\(\d+\)|\d+[\.\)])\s*')
 
@@ -101,10 +102,7 @@ def apply_lists(doc: Document, document_model: DocumentModel):
             else:
                 style_name = 'List Bullet 3' if list_level == 2 else ('List Bullet 2' if list_level == 1 else 'List Bullet')
 
-            try:
-                block.style = style_name
-            except KeyError:
-                block.style = 'List Number' if is_numbered else 'List Bullet'
+            safe_set_style(block, style_name)
 
             # Enforce exact uniform alignment & hanging indent
             base_indent = 0.25 + (0.25 * list_level)

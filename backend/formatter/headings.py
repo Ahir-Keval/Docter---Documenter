@@ -5,6 +5,27 @@ from backend.parser.extractor import iter_block_items
 from docx.text.paragraph import Paragraph
 
 
+def safe_set_style(paragraph: Paragraph, style_name: str):
+    """
+    Safely assign a paragraph style by name.
+    If style_name does not exist in paragraph.part.styles (common in docs created on mobile/web apps),
+    add the style to paragraph.part.styles first so KeyError is NEVER thrown.
+    """
+    try:
+        paragraph.style = style_name
+    except KeyError:
+        try:
+            from docx.enum.style import WD_STYLE_TYPE
+            styles = paragraph.part.styles
+            try:
+                styles.add_style(style_name, WD_STYLE_TYPE.PARAGRAPH)
+                paragraph.style = style_name
+            except Exception:
+                pass
+        except Exception:
+            pass
+
+
 def apply_headings(doc: Document, document_model: DocumentModel):
     """
     Applies the correct Word built-in styles to paragraphs based on their classified role.
@@ -30,25 +51,25 @@ def apply_headings(doc: Document, document_model: DocumentModel):
             continue
 
         if role == "title":
-            block.style = 'Title'
+            safe_set_style(block, 'Title')
             block.paragraph_format.left_indent = Inches(0)
             block.paragraph_format.keep_with_next = True
             block.paragraph_format.widow_control = True
             _strip_direct_run_formatting(block)
         elif role == "heading_1":
-            block.style = 'Heading 1'
+            safe_set_style(block, 'Heading 1')
             block.paragraph_format.left_indent = Inches(0)
             block.paragraph_format.keep_with_next = True
             block.paragraph_format.widow_control = True
             _strip_direct_run_formatting(block)
         elif role == "heading_2":
-            block.style = 'Heading 2'
+            safe_set_style(block, 'Heading 2')
             block.paragraph_format.left_indent = Inches(0)
             block.paragraph_format.keep_with_next = True
             block.paragraph_format.widow_control = True
             _strip_direct_run_formatting(block)
         elif role == "heading_3":
-            block.style = 'Heading 3'
+            safe_set_style(block, 'Heading 3')
             block.paragraph_format.left_indent = Inches(0)
             block.paragraph_format.keep_with_next = True
             block.paragraph_format.widow_control = True
@@ -56,8 +77,11 @@ def apply_headings(doc: Document, document_model: DocumentModel):
         elif role == "body_paragraph":
             block.paragraph_format.widow_control = True
             # Reset back from any accidental heading style
-            if block.style.name.startswith('Heading') or block.style.name == 'Title':
-                block.style = 'Normal'
+            try:
+                if block.style and block.style.name and (block.style.name.startswith('Heading') or block.style.name == 'Title'):
+                    safe_set_style(block, 'Normal')
+            except Exception:
+                pass
 
 
 def _strip_direct_run_formatting(paragraph: Paragraph):
