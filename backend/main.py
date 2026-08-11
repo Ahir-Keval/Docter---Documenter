@@ -518,6 +518,7 @@ async def get_preview(session_id: str, page: int, mode: str = "formatted", curre
     original_pages = get_total_pages_count(session_dir, prefix="original_page")
     max_pages = max(formatted_pages, original_pages)
 
+    is_svg = img_base64.startswith("PHN2Zy") or "<svg" in img_base64
     return {
         "page": page,
         "mode": mode,
@@ -527,7 +528,7 @@ async def get_preview(session_id: str, page: int, mode: str = "formatted", curre
         "max_total_pages": max_pages,
         "image_base64": img_base64,
         "image_data": img_base64,
-        "format": "png"
+        "format": "svg" if is_svg else "png"
     }
 
 @app.get("/download/{session_id}")

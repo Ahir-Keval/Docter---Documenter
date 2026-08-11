@@ -34,6 +34,26 @@ const PreviewPage: React.FC = () => {
   const [originalTotalPages, setOriginalTotalPages] = useState(1);
   const [maxPages, setMaxPages] = useState(1);
 
+  const [formattedSvgHtml, setFormattedSvgHtml] = useState<string | null>(null);
+  const [originalSvgHtml, setOriginalSvgHtml] = useState<string | null>(null);
+
+  const decodeBase64Svg = (rawBase64: string): string | null => {
+    try {
+      if (rawBase64.startsWith('<svg')) {
+        return rawBase64.replace(/<svg\s+([^>]*)\s*>/i, (_match, attrs) => {
+          return `<svg ${attrs} style="width: 100%; height: auto; display: block;">`;
+        });
+      }
+      const decoded = atob(rawBase64);
+      if (decoded.trim().startsWith('<svg')) {
+        return decoded.replace(/<svg\s+([^>]*)\s*>/i, (_match, attrs) => {
+          return `<svg ${attrs} style="width: 100%; height: auto; display: block;">`;
+        });
+      }
+    } catch {}
+    return null;
+  };
+
   // Full Page Lightbox Modal State
   const [modalImage, setModalImage] = useState<{ src: string; title: string } | null>(null);
 
@@ -130,8 +150,14 @@ const PreviewPage: React.FC = () => {
       const targetPage = Math.min(page, formattedTotalPages);
       const res = await apiClient.getPreview(sessionId, targetPage, 'formatted');
       const rawImg = res.image_base64 || res.image_data || '';
-      const mime = (res.format === 'svg' || rawImg.startsWith('PHN2Zy')) ? 'image/svg+xml' : 'image/png';
-      setFormattedSrc(`data:${mime};base64,${rawImg}`);
+      const svgContent = decodeBase64Svg(rawImg);
+      if (svgContent) {
+        setFormattedSvgHtml(svgContent);
+        setFormattedSrc('');
+      } else {
+        setFormattedSvgHtml(null);
+        setFormattedSrc(`data:image/png;base64,${rawImg}`);
+      }
       if (res.total_pages) setFormattedTotalPages(res.total_pages);
       if (res.formatted_total_pages) setFormattedTotalPages(res.formatted_total_pages);
       if (res.original_total_pages) setOriginalTotalPages(res.original_total_pages);
@@ -161,8 +187,14 @@ const PreviewPage: React.FC = () => {
         const res = await apiClient.getPreview(sessionId, targetPage, 'original');
         if (isMounted) {
           const rawImg = res.image_base64 || res.image_data || '';
-          const mime = (res.format === 'svg' || rawImg.startsWith('PHN2Zy')) ? 'image/svg+xml' : 'image/png';
-          setOriginalSrc(`data:${mime};base64,${rawImg}`);
+          const svgContent = decodeBase64Svg(rawImg);
+          if (svgContent) {
+            setOriginalSvgHtml(svgContent);
+            setOriginalSrc('');
+          } else {
+            setOriginalSvgHtml(null);
+            setOriginalSrc(`data:image/png;base64,${rawImg}`);
+          }
           if (res.total_pages) setOriginalTotalPages(res.total_pages);
           if (res.formatted_total_pages) setFormattedTotalPages(res.formatted_total_pages);
           if (res.original_total_pages) setOriginalTotalPages(res.original_total_pages);
@@ -652,16 +684,20 @@ const PreviewPage: React.FC = () => {
               >
                 {loadingOriginal && <div style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>Rendering original draft...</div>}
                 {errorOriginal && <div style={{ color: 'var(--error)' }}>{errorOriginal}</div>}
-                {!loadingOriginal && !errorOriginal && originalSrc && (
-                  <img
-                    src={originalSrc}
-                    alt={`Original Page ${displayedOriginalPage}`}
-                    style={{
-                      width: '100%',
-                      height: 'auto',
-                      display: 'block'
-                    }}
-                  />
+                {!loadingOriginal && !errorOriginal && (
+                  originalSvgHtml ? (
+                    <div style={{ width: '100%', height: 'auto', display: 'block' }} dangerouslySetInnerHTML={{ __html: originalSvgHtml }} />
+                  ) : originalSrc ? (
+                    <img
+                      src={originalSrc}
+                      alt={`Original Page ${displayedOriginalPage}`}
+                      style={{
+                        width: '100%',
+                        height: 'auto',
+                        display: 'block'
+                      }}
+                    />
+                  ) : null
                 )}
               </div>
             </div>
@@ -674,9 +710,9 @@ const PreviewPage: React.FC = () => {
                 <span style={{ fontSize: '0.82rem', fontWeight: 700, padding: '0.25rem 0.7rem', borderRadius: '20px', backgroundColor: '#D1FAE5', color: '#047857', border: '1px solid #10B981' }}>
                   ✨ Formatted Result (Page {displayedFormattedPage} of {formattedTotalPages})
                 </span>
-                {formattedSrc && (
+                {(formattedSrc || formattedSvgHtml) && (
                   <button
-                    onClick={() => setModalImage({ src: formattedSrc, title: `Formatted Result (Page ${displayedFormattedPage})` })}
+                    onClick={() => setModalImage({ src: formattedSrc || `data:image/svg+xml;utf8,${encodeURIComponent(formattedSvgHtml || '')}`, title: `Formatted Result (Page ${displayedFormattedPage})` })}
                     style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', fontSize: '0.78rem', fontWeight: 600 }}
                   >
                     <Maximize2 size={13} /> Full Page
@@ -684,7 +720,7 @@ const PreviewPage: React.FC = () => {
                 )}
               </div>
               <div
-                onClick={() => formattedSrc && setModalImage({ src: formattedSrc, title: `Formatted Result (Page ${displayedFormattedPage})` })}
+                onClick={() => setModalImage({ src: formattedSrc || `data:image/svg+xml;utf8,${encodeURIComponent(formattedSvgHtml || '')}`, title: `Formatted Result (Page ${displayedFormattedPage})` })}
                 style={{
                   position: 'relative', width: '100%', backgroundColor: 'white',
                   boxShadow: '0 4px 24px rgba(0,0,0,0.1)', borderRadius: '6px', overflow: 'hidden', minHeight: '600px',
@@ -693,16 +729,20 @@ const PreviewPage: React.FC = () => {
               >
                 {loadingFormatted && <div style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>Rendering formatted preview...</div>}
                 {errorFormatted && <div style={{ color: 'var(--error)' }}>{errorFormatted}</div>}
-                {!loadingFormatted && !errorFormatted && formattedSrc && (
-                  <img
-                    src={formattedSrc}
-                    alt={`Formatted Page ${displayedFormattedPage}`}
-                    style={{
-                      width: '100%',
-                      height: 'auto',
-                      display: 'block'
-                    }}
-                  />
+                {!loadingFormatted && !errorFormatted && (
+                  formattedSvgHtml ? (
+                    <div style={{ width: '100%', height: 'auto', display: 'block' }} dangerouslySetInnerHTML={{ __html: formattedSvgHtml }} />
+                  ) : formattedSrc ? (
+                    <img
+                      src={formattedSrc}
+                      alt={`Formatted Page ${displayedFormattedPage}`}
+                      style={{
+                        width: '100%',
+                        height: 'auto',
+                        display: 'block'
+                      }}
+                    />
+                  ) : null
                 )}
               </div>
             </div>
