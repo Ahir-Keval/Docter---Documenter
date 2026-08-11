@@ -85,8 +85,8 @@ def remove_blank_paragraphs(doc: Document) -> int:
             if not seen_text:
                 # Keep ALL leading blank paragraphs to avoid shifting floating headers up
                 continue
-            # Keep 1st blank line for structural layout spacing; only delete 2nd+ consecutive blank lines
-            if consecutive_blank > 1:
+            # Keep up to 2 blank lines for structural layout spacing; only delete 3rd+ consecutive blank lines
+            if consecutive_blank > 2:
                 to_remove.append(para_el)
         else:
             seen_text = True

@@ -69,7 +69,7 @@ def apply_tables(doc: Document, document_model: DocumentModel, template: Optiona
         except KeyError:
             pass
 
-        table.autofit = True
+        # table.autofit = True
 
         # Prevent rows from breaking across pages
         for row in table.rows:
@@ -129,8 +129,8 @@ def apply_tables(doc: Document, document_model: DocumentModel, template: Optiona
                     f'<w:tcMar {nsdecls("w")}>'
                     f'<w:top w:w="120" w:type="dxa"/>'
                     f'<w:bottom w:w="120" w:type="dxa"/>'
-                    f'<w:left w:w="180" w:type="dxa"/>'
-                    f'<w:right w:w="180" w:type="dxa"/>'
+                    f'<w:left w:w="60" w:type="dxa"/>'
+                    f'<w:right w:w="60" w:type="dxa"/>'
                     f'</w:tcMar>'
                 )
                 tcPr.append(tcMar)
