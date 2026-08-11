@@ -229,14 +229,14 @@ def _detect_heading_styles(doc: Document) -> tuple[
             bold[role] = bool(style.font.bold) if style.font else True
 
             pf = style.paragraph_format
-            space_before[role] = round(pf.space_before.pt, 1) if pf and pf.space_before else 6.0
-            space_after[role] = round(pf.space_after.pt, 1) if pf and pf.space_after else 3.0
+            space_before[role] = round(pf.space_before.pt, 1) if pf and pf.space_before else 12.0
+            space_after[role] = round(pf.space_after.pt, 1) if pf and pf.space_after else 6.0
         except (KeyError, AttributeError):
             fonts[role] = None
             sizes[role] = None
             bold[role] = True
-            space_before[role] = 6.0
-            space_after[role] = 3.0
+            space_before[role] = 12.0
+            space_after[role] = 6.0
 
     return fonts, sizes, bold, space_before, space_after
 

@@ -100,8 +100,8 @@ def run_formatting_pipeline(
                 heading_fonts={"title": template.heading_font_family, "heading_1": template.heading_font_family, "heading_2": template.heading_font_family, "heading_3": template.heading_font_family},
                 heading_sizes_pt=template.heading_sizes_pt,
                 heading_bold={"title": True, "heading_1": True, "heading_2": True, "heading_3": True},
-                heading_space_before_pt={"title": 0.0, "heading_1": 8.0, "heading_2": 6.0, "heading_3": 4.0},
-                heading_space_after_pt={"title": 6.0, "heading_1": 3.0, "heading_2": 2.0, "heading_3": 2.0},
+                heading_space_before_pt={"title": 0.0, "heading_1": 16.0, "heading_2": 12.0, "heading_3": 10.0},
+                heading_space_after_pt={"title": 12.0, "heading_1": 6.0, "heading_2": 4.0, "heading_3": 4.0},
                 margins_inches=template.margins_inches,
             )
         else:
@@ -132,10 +132,16 @@ def run_formatting_pipeline(
         add_toc(doc, depth=toc_depth)
 
     # 8. Page numbers
-    if "add_page_numbers" in enabled_items:
-        add_page_numbers(doc)
-
     doc.save(output_path)
+
+    # 9. Pre-generate PDF for instant downloads
+    if session_dir and os.path.exists(output_path):
+        try:
+            from backend.exporter.converter import convert_docx_to_pdf
+            pdf_path = os.path.join(session_dir, "formatted.pdf")
+            convert_docx_to_pdf(output_path, pdf_path)
+        except Exception as e:
+            print(f"PDF pre-generation notice: {e}")
 
 
 def _apply_native_layout(doc, native_profile) -> None:

@@ -265,33 +265,15 @@ export const apiClient = {
   },
 
   async downloadFile(url: string, defaultFilename?: string): Promise<void> {
-    const res = await apiFetch(url);
-    if (!res.ok) {
-      let errorMsg = `Download failed with status ${res.status}`;
-      try {
-        const text = await res.text();
-        const data = JSON.parse(text);
-        if (data.detail) errorMsg = data.detail;
-      } catch {}
-      throw new Error(errorMsg);
-    }
-    const blob = await res.blob();
-    const disposition = res.headers.get('content-disposition');
-    let filename = defaultFilename || 'download';
-    if (disposition && disposition.includes('filename=')) {
-      const match = disposition.match(/filename=["']?([^"';]+)["']?/);
-      if (match && match[1]) {
-        filename = match[1];
-      }
-    }
-    const blobUrl = window.URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.href = blobUrl;
-    link.download = filename;
+    link.href = url;
+    if (defaultFilename) {
+      link.download = defaultFilename;
+    }
+    link.target = '_self';
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    window.URL.revokeObjectURL(blobUrl);
   },
 
   async uploadBatchFiles(files: File[]): Promise<{

@@ -21,7 +21,7 @@ def apply_typography(doc: Document, document_model: DocumentModel, template: Tem
     normal_style.font.name = template.font_family
     normal_style.font.size = Pt(template.body_font_size_pt)
     normal_style.paragraph_format.line_spacing = template.line_spacing
-    normal_style.paragraph_format.space_after = Pt(4)
+    normal_style.paragraph_format.space_after = Pt(6)
     
     heading_roles = ["title", "heading_1", "heading_2", "heading_3"]
     for role in heading_roles:
@@ -33,8 +33,8 @@ def apply_typography(doc: Document, document_model: DocumentModel, template: Tem
             style.font.size = Pt(target_h_size)
             color_hex = template.heading_colors.get(role, "000000")
             style.font.color.rgb = hex_to_rgb(color_hex)
-            style.paragraph_format.space_before = Pt(8 if role == "heading_1" else (6 if role != "title" else 0))
-            style.paragraph_format.space_after = Pt(3)
+            style.paragraph_format.space_before = Pt(16 if role == "heading_1" else (12 if role != "title" else 0))
+            style.paragraph_format.space_after = Pt(12 if role == "title" else 6)
             style.paragraph_format.keep_with_next = True
         except KeyError:
             pass

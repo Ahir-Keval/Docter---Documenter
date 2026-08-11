@@ -147,7 +147,7 @@ def generate_fallback_svg_page(session_dir: str, page: int = 1, prefix: str = "f
             print(f"Error reading docx for SVG: {e}")
 
     # Dynamic vertical height slicing for 100% page budget alignment with Word layout
-    page_budget = 680  # Max printable height (55pt to 735pt)
+    page_budget = 560  # Spacious printable height budget
     pages = []
     current_page = []
     current_h = 0
@@ -155,8 +155,8 @@ def generate_fallback_svg_page(session_dir: str, page: int = 1, prefix: str = "f
     for item in lines_to_render:
         itype = item.get("type")
         h = item.get("height", 20)
-        margin_top = 10 if itype == "h1" else (8 if itype == "h2" else 0)
-        margin_bottom = 4 if itype in ("h1", "h2") else (2 if itype == "bullet" else 4)
+        margin_top = 16 if itype == "h1" else (12 if itype == "h2" else 0)
+        margin_bottom = 6 if itype in ("h1", "h2") else (3 if itype == "bullet" else 6)
         item_total = h + margin_top + margin_bottom
 
         if current_page and (current_h + item_total > page_budget):
@@ -364,11 +364,11 @@ def get_total_pages_count(session_dir: str, prefix: str = "formatted_page") -> i
                 is_h2 = "heading 2" in style_name or "heading 3" in style_name
                 lines_count = max(1, math.ceil(len(text) / 75))
                 h = lines_count * (26 if is_h1 else (22 if is_h2 else 19))
-                margin_top = 10 if is_h1 else (8 if is_h2 else 0)
-                margin_bottom = 4 if (is_h1 or is_h2) else 4
+                margin_top = 16 if is_h1 else (12 if is_h2 else 0)
+                margin_bottom = 6 if (is_h1 or is_h2) else 6
                 total_h += h + margin_top + margin_bottom
 
-            page_budget = 680
+            page_budget = 560
             return max(1, math.ceil(total_h / page_budget))
         except Exception:
             pass
