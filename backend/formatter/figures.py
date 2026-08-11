@@ -19,6 +19,10 @@ def apply_figures(doc: Document, document_model: DocumentModel):
             # Skip logo images inside table cells (e.g. 2-column header tables) or explicit left alignment
             if type(para._parent).__name__ == '_Cell' or para.alignment == WD_ALIGN_PARAGRAPH.LEFT:
                 continue
+                
+            # Skip if any drawing is floating (has wp:anchor), as centering the paragraph will break absolute positioning
+            if p_xml.xpath('.//wp:anchor'):
+                continue
 
             # Center-align standalone figure image paragraph
             para.alignment = WD_ALIGN_PARAGRAPH.CENTER
