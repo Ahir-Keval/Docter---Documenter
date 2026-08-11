@@ -10,7 +10,7 @@ from docx.text.paragraph import Paragraph
 
 CALLOUT_PREFIXES = ("note:", "warning:", "important:", "tip:", "caution:", "notice:", "key takeaway:")
 QUOTE_PREFIXES = (">", "quote:", '"', '“')
-REF_PATTERN = re.compile(r'^(\[\d+\]|\d+\.\s+[A-Z])')
+REF_PATTERN = re.compile(r'^(\[\d+\]|\d+\.\s+[A-Z][a-z]+,\s+[A-Z])')
 
 
 def apply_containers(doc: Document, document_model: DocumentModel):
@@ -49,9 +49,10 @@ def apply_containers(doc: Document, document_model: DocumentModel):
             continue
 
         # 3. References / Bibliography (Hanging Indents)
-        if role == "reference" or REF_PATTERN.match(text) or ("references" in text_lower and len(text) > 40):
-            _format_hanging_indent(block)
-            continue
+        if (role == "reference" or REF_PATTERN.match(text)) and len(text) > 45:
+            if not any(k in text_lower for k in ["annexure", "enrollment", "student", "department", "date:"]):
+                _format_hanging_indent(block)
+                continue
 
 
 def _format_callout_box(paragraph: Paragraph, text_lower: str):

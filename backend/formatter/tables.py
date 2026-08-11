@@ -8,6 +8,33 @@ from backend.parser.models import DocumentModel
 from backend.templates.base import TemplateConfig
 
 
+def _is_layout_table(table) -> bool:
+    """
+    Returns True if a table is used for document layout (e.g. placing logos,
+    header titles, or form field key-values side-by-side) rather than a data table.
+    Layout tables MUST remain borderless and unshaded.
+    """
+    tbl_el = table._tbl
+    # 1. Check if table contains any drawing/picture (e.g. logo table)
+    if len(tbl_el.xpath('.//w:drawing | .//w:pict | .//w:object')) > 0:
+        return True
+
+    # 2. Check if original style is borderless ("Table Normal" or "None")
+    style_name = (table.style.name if table.style else "").lower()
+    if "normal" in style_name or "none" in style_name or "plain" in style_name:
+        borders = tbl_el.xpath('.//w:tblBorders | .//w:tcBorders')
+        if not borders:
+            return True
+
+    # 3. Check if table text contains form field key-values ("Enrollment no", "Name of Student", "Date")
+    full_text = "".join(cell.text for row in table.rows for cell in row.cells).lower()
+    if any(k in full_text for k in ["enrollment", "annexure", "name of student", "date:", "department:"]):
+        if not any(k in full_text for k in ["description", "summary", "qty", "amount", "price"]):
+            return True
+
+    return False
+
+
 def apply_tables(doc: Document, document_model: DocumentModel, template: Optional[TemplateConfig] = None):
     """
     Applies a publication-grade, auto-aligned table styling:
@@ -33,6 +60,10 @@ def apply_tables(doc: Document, document_model: DocumentModel, template: Optiona
             header_bg = "E2E8F0"  # Subtle grey
 
     for table in doc.tables:
+        if _is_layout_table(table):
+            # Keep layout tables borderless, unshaded, and unconstrained
+            continue
+
         try:
             table.style = 'Table Grid'
         except KeyError:

@@ -16,7 +16,11 @@ def apply_figures(doc: Document, document_model: DocumentModel):
         drawings = p_xml.xpath('.//w:drawing')
 
         if drawings:
-            # Center-align image paragraph
+            # Skip logo images inside table cells (e.g. 2-column header tables) or explicit left alignment
+            if type(para._parent).__name__ == '_Cell' or para.alignment == WD_ALIGN_PARAGRAPH.LEFT:
+                continue
+
+            # Center-align standalone figure image paragraph
             para.alignment = WD_ALIGN_PARAGRAPH.CENTER
             para.paragraph_format.space_before = Pt(6)
             para.paragraph_format.space_after = Pt(4)

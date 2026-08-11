@@ -329,6 +329,10 @@ body {
     display: none !important;
   }
 
+  .desktop-user-actions {
+    display: none !important;
+  }
+
   .header-user-name {
     display: none !important;
   }
