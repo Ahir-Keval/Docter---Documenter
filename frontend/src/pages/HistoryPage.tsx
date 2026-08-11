@@ -35,6 +35,11 @@ const HistoryPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'documents' | 'batches'>('documents');
 
+  // Multi-selection state
+  const [selectedDocIds, setSelectedDocIds] = useState<string[]>([]);
+  const [selectedBatchIds, setSelectedBatchIds] = useState<string[]>([]);
+  const [isDownloadingSelected, setIsDownloadingSelected] = useState(false);
+
   const fetchHistory = async () => {
     setLoading(true);
     setError(null);
@@ -42,6 +47,8 @@ const HistoryPage: React.FC = () => {
       const data = await apiClient.getHistory();
       setDocuments(data.documents || []);
       setBatches(data.batches || []);
+      setSelectedDocIds([]);
+      setSelectedBatchIds([]);
     } catch (err: any) {
       setError(err.message || 'Failed to load document history');
     } finally {
@@ -64,6 +71,100 @@ const HistoryPage: React.FC = () => {
       alert('Failed to delete record: ' + err.message);
     } finally {
       setDeleteTarget(null);
+    }
+  };
+
+  // Selection toggle handlers
+  const toggleSelectDoc = (sessionId: string) => {
+    setSelectedDocIds(prev =>
+      prev.includes(sessionId) ? prev.filter(id => id !== sessionId) : [...prev, sessionId]
+    );
+  };
+
+  const toggleSelectAllDocs = () => {
+    if (selectedDocIds.length === documents.length) {
+      setSelectedDocIds([]);
+    } else {
+      setSelectedDocIds(documents.map(d => d.session_id));
+    }
+  };
+
+  const toggleSelectBatch = (batchId: string) => {
+    setSelectedBatchIds(prev =>
+      prev.includes(batchId) ? prev.filter(id => id !== batchId) : [...prev, batchId]
+    );
+  };
+
+  const toggleSelectAllBatches = () => {
+    if (selectedBatchIds.length === batches.length) {
+      setSelectedBatchIds([]);
+    } else {
+      setSelectedBatchIds(batches.map(b => b.batch_id));
+    }
+  };
+
+  // Bulk operations
+  const handleDownloadSelectedDocs = async (format: 'docx' | 'pdf' = 'docx') => {
+    if (selectedDocIds.length === 0) return;
+    setIsDownloadingSelected(true);
+    try {
+      for (const sessionId of selectedDocIds) {
+        const doc = documents.find(d => d.session_id === sessionId);
+        if (!doc) continue;
+        const url = format === 'pdf' ? apiClient.getPdfDownloadUrl(sessionId) : apiClient.getDownloadUrl(sessionId);
+        const ext = format === 'pdf' ? 'pdf' : 'docx';
+        const baseName = doc.filename ? doc.filename.replace(/\.[^/.]+$/, '') : 'document';
+        await apiClient.downloadFile(url, `${baseName}.${ext}`);
+        await new Promise(r => setTimeout(r, 350));
+      }
+    } catch (err: any) {
+      alert('Failed to download selected documents: ' + err.message);
+    } finally {
+      setIsDownloadingSelected(false);
+    }
+  };
+
+  const handleDeleteSelectedDocs = async () => {
+    if (selectedDocIds.length === 0) return;
+    if (!window.confirm(`Are you sure you want to delete ${selectedDocIds.length} selected document(s)?`)) return;
+    try {
+      for (const sessionId of selectedDocIds) {
+        await apiClient.deleteHistory('document', sessionId);
+      }
+      setSelectedDocIds([]);
+      fetchHistory();
+    } catch (err: any) {
+      alert('Failed to delete selected documents: ' + err.message);
+    }
+  };
+
+  const handleDownloadSelectedBatches = async () => {
+    if (selectedBatchIds.length === 0) return;
+    setIsDownloadingSelected(true);
+    try {
+      for (const batchId of selectedBatchIds) {
+        const url = apiClient.getBatchZipDownloadUrl(batchId);
+        await apiClient.downloadFile(url, `batch_${batchId.slice(0, 8)}.zip`);
+        await new Promise(r => setTimeout(r, 350));
+      }
+    } catch (err: any) {
+      alert('Failed to download selected batches: ' + err.message);
+    } finally {
+      setIsDownloadingSelected(false);
+    }
+  };
+
+  const handleDeleteSelectedBatches = async () => {
+    if (selectedBatchIds.length === 0) return;
+    if (!window.confirm(`Are you sure you want to delete ${selectedBatchIds.length} selected batch(es)?`)) return;
+    try {
+      for (const batchId of selectedBatchIds) {
+        await apiClient.deleteHistory('batch', batchId);
+      }
+      setSelectedBatchIds([]);
+      fetchHistory();
+    } catch (err: any) {
+      alert('Failed to delete selected batches: ' + err.message);
     }
   };
 
@@ -162,7 +263,7 @@ const HistoryPage: React.FC = () => {
       {loading ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           {[1, 2, 3].map((i) => (
-            <div key={i} className="card" style={{ padding: '1.25rem 1.5rem', display: 'flex', alignItems: 'center', gap: '1rem' }}>
+            <div key={i} className="card card-static" style={{ padding: '1.25rem 1.5rem', display: 'flex', alignItems: 'center', gap: '1rem' }}>
               <div style={{ width: 48, height: 48, borderRadius: 'var(--radius-md)', background: 'var(--bg-panel)', animation: 'pulse 1.5s ease-in-out infinite' }} />
               <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                 <div style={{ height: 16, width: '40%', borderRadius: 4, background: 'var(--bg-panel)', animation: 'pulse 1.5s ease-in-out infinite' }} />
@@ -182,7 +283,7 @@ const HistoryPage: React.FC = () => {
           {/* TAB 1: SINGLE DOCUMENTS */}
           {activeTab === 'documents' && (
             documents.length === 0 ? (
-              <div className="card" style={{ padding: '3rem', textAlign: 'center' }}>
+              <div className="card card-static" style={{ padding: '3rem', textAlign: 'center' }}>
                 <File size={48} color="var(--text-muted)" style={{ margin: '0 auto 1rem', opacity: 0.5 }} />
                 <h3>No documents in history yet</h3>
                 <p className="text-muted">Upload a document on the home page to begin formatting.</p>
@@ -192,16 +293,80 @@ const HistoryPage: React.FC = () => {
               </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                
+                {/* Multi-Select Action Bar */}
+                <div 
+                  style={{ 
+                    display: 'flex', justifyContent: 'space-between', alignItems: 'center', 
+                    padding: '0.75rem 1.25rem', backgroundColor: 'var(--bg-panel)', 
+                    borderRadius: 'var(--radius-md)', border: '1px solid var(--border)', 
+                    flexWrap: 'wrap', gap: '0.75rem' 
+                  }}
+                >
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', cursor: 'pointer', fontWeight: 600, fontSize: '0.9rem', color: 'var(--text-main)' }}>
+                    <input 
+                      type="checkbox" 
+                      checked={documents.length > 0 && selectedDocIds.length === documents.length} 
+                      onChange={toggleSelectAllDocs} 
+                      style={{ width: '18px', height: '18px', cursor: 'pointer', accentColor: 'var(--accent)' }}
+                    />
+                    Select All ({documents.length})
+                  </label>
+
+                  {selectedDocIds.length > 0 && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--accent)', backgroundColor: 'rgba(59, 130, 246, 0.1)', padding: '0.25rem 0.65rem', borderRadius: '4px' }}>
+                        {selectedDocIds.length} Selected
+                      </span>
+
+                      <button
+                        className="btn btn-secondary"
+                        onClick={() => handleDownloadSelectedDocs('docx')}
+                        disabled={isDownloadingSelected}
+                        style={{ padding: '0.35rem 0.75rem', fontSize: '0.83rem', gap: '0.3rem', cursor: 'pointer' }}
+                      >
+                        <Download size={14} /> DOCX ({selectedDocIds.length})
+                      </button>
+
+                      <button
+                        className="btn btn-secondary"
+                        onClick={() => handleDownloadSelectedDocs('pdf')}
+                        disabled={isDownloadingSelected}
+                        style={{ padding: '0.35rem 0.75rem', fontSize: '0.83rem', gap: '0.3rem', cursor: 'pointer' }}
+                      >
+                        <Download size={14} /> PDF ({selectedDocIds.length})
+                      </button>
+
+                      <button
+                        className="btn btn-primary"
+                        onClick={handleDeleteSelectedDocs}
+                        style={{ padding: '0.35rem 0.75rem', fontSize: '0.83rem', gap: '0.3rem', backgroundColor: '#DC2626', borderColor: '#DC2626', cursor: 'pointer' }}
+                      >
+                        <Trash2 size={14} /> Delete Selected ({selectedDocIds.length})
+                      </button>
+                    </div>
+                  )}
+                </div>
+
                 {documents.map((doc) => (
                   <div 
                     key={doc.session_id} 
-                    className="card"
+                    className="card card-static"
                     style={{ 
                       padding: '1.25rem 1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                      flexWrap: 'wrap', gap: '1rem'
+                      flexWrap: 'wrap', gap: '1rem',
+                      borderColor: selectedDocIds.includes(doc.session_id) ? 'var(--accent)' : undefined,
+                      backgroundColor: selectedDocIds.includes(doc.session_id) ? 'rgba(59, 130, 246, 0.02)' : undefined
                     }}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', minWidth: '240px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', minWidth: '240px' }}>
+                      <input 
+                        type="checkbox" 
+                        checked={selectedDocIds.includes(doc.session_id)} 
+                        onChange={() => toggleSelectDoc(doc.session_id)} 
+                        style={{ width: '18px', height: '18px', cursor: 'pointer', accentColor: 'var(--accent)' }} 
+                      />
+
                       <div style={{ padding: '0.75rem', borderRadius: 'var(--radius-md)', backgroundColor: 'rgba(59, 130, 246, 0.1)', color: 'var(--accent)' }}>
                         <File size={24} />
                       </div>
@@ -279,23 +444,78 @@ const HistoryPage: React.FC = () => {
           {/* TAB 2: BATCH OPERATIONS */}
           {activeTab === 'batches' && (
             batches.length === 0 ? (
-              <div className="card" style={{ padding: '3rem', textAlign: 'center' }}>
+              <div className="card card-static" style={{ padding: '3rem', textAlign: 'center' }}>
                 <Layers size={48} color="var(--text-muted)" style={{ margin: '0 auto 1rem', opacity: 0.5 }} />
                 <h3>No batch sessions in history</h3>
                 <p className="text-muted">Use Batch Mode on the upload page to format multiple files together.</p>
               </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                
+                {/* Batch Multi-Select Bar */}
+                <div 
+                  style={{ 
+                    display: 'flex', justifyContent: 'space-between', alignItems: 'center', 
+                    padding: '0.75rem 1.25rem', backgroundColor: 'var(--bg-panel)', 
+                    borderRadius: 'var(--radius-md)', border: '1px solid var(--border)', 
+                    flexWrap: 'wrap', gap: '0.75rem' 
+                  }}
+                >
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', cursor: 'pointer', fontWeight: 600, fontSize: '0.9rem', color: 'var(--text-main)' }}>
+                    <input 
+                      type="checkbox" 
+                      checked={batches.length > 0 && selectedBatchIds.length === batches.length} 
+                      onChange={toggleSelectAllBatches} 
+                      style={{ width: '18px', height: '18px', cursor: 'pointer', accentColor: 'var(--accent)' }}
+                    />
+                    Select All ({batches.length})
+                  </label>
+
+                  {selectedBatchIds.length > 0 && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--accent)', backgroundColor: 'rgba(59, 130, 246, 0.1)', padding: '0.25rem 0.65rem', borderRadius: '4px' }}>
+                        {selectedBatchIds.length} Selected
+                      </span>
+
+                      <button
+                        className="btn btn-secondary"
+                        onClick={handleDownloadSelectedBatches}
+                        disabled={isDownloadingSelected}
+                        style={{ padding: '0.35rem 0.75rem', fontSize: '0.83rem', gap: '0.3rem', cursor: 'pointer' }}
+                      >
+                        <FolderArchive size={14} /> Download Selected ZIPs ({selectedBatchIds.length})
+                      </button>
+
+                      <button
+                        className="btn btn-primary"
+                        onClick={handleDeleteSelectedBatches}
+                        style={{ padding: '0.35rem 0.75rem', fontSize: '0.83rem', gap: '0.3rem', backgroundColor: '#DC2626', borderColor: '#DC2626', cursor: 'pointer' }}
+                      >
+                        <Trash2 size={14} /> Delete Selected ({selectedBatchIds.length})
+                      </button>
+                    </div>
+                  )}
+                </div>
+
                 {batches.map((b) => (
                   <div 
                     key={b.batch_id} 
-                    className="card"
+                    className="card card-static"
                     style={{ 
                       padding: '1.25rem 1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                      flexWrap: 'wrap', gap: '1rem'
+                      flexWrap: 'wrap', gap: '1rem',
+                      borderColor: selectedBatchIds.includes(b.batch_id) ? 'var(--accent)' : undefined,
+                      backgroundColor: selectedBatchIds.includes(b.batch_id) ? 'rgba(59, 130, 246, 0.02)' : undefined
                     }}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
+                      <input 
+                        type="checkbox" 
+                        checked={selectedBatchIds.includes(b.batch_id)} 
+                        onChange={() => toggleSelectBatch(b.batch_id)} 
+                        style={{ width: '18px', height: '18px', cursor: 'pointer', accentColor: 'var(--accent)' }} 
+                      />
+
                       <div style={{ padding: '0.75rem', borderRadius: 'var(--radius-md)', backgroundColor: 'rgba(16, 185, 129, 0.1)', color: '#059669' }}>
                         <FolderArchive size={24} />
                       </div>
@@ -352,7 +572,7 @@ const HistoryPage: React.FC = () => {
           backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 1000,
           display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem'
         }}>
-          <div className="card" style={{ maxWidth: '420px', width: '100%', padding: '1.75rem', textAlign: 'center' }}>
+          <div className="card card-static" style={{ maxWidth: '420px', width: '100%', padding: '1.75rem', textAlign: 'center' }}>
             <div style={{ width: '48px', height: '48px', borderRadius: '50%', backgroundColor: '#FEE2E2', color: '#DC2626', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1rem' }}>
               <Trash2 size={24} />
             </div>

@@ -100,8 +100,8 @@ def run_formatting_pipeline(
                 heading_fonts={"title": template.heading_font_family, "heading_1": template.heading_font_family, "heading_2": template.heading_font_family, "heading_3": template.heading_font_family},
                 heading_sizes_pt=template.heading_sizes_pt,
                 heading_bold={"title": True, "heading_1": True, "heading_2": True, "heading_3": True},
-                heading_space_before_pt={"title": 0.0, "heading_1": 18.0, "heading_2": 14.0, "heading_3": 10.0},
-                heading_space_after_pt={"title": 8.0, "heading_1": 6.0, "heading_2": 4.0, "heading_3": 4.0},
+                heading_space_before_pt={"title": 0.0, "heading_1": 8.0, "heading_2": 6.0, "heading_3": 4.0},
+                heading_space_after_pt={"title": 6.0, "heading_1": 3.0, "heading_2": 2.0, "heading_3": 2.0},
                 margins_inches=template.margins_inches,
             )
         else:

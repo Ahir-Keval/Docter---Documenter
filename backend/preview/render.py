@@ -146,10 +146,31 @@ def generate_fallback_svg_page(session_dir: str, page: int = 1, prefix: str = "f
         except Exception as e:
             print(f"Error reading docx for SVG: {e}")
 
-    lines_per_page = 24
-    start_idx = (page - 1) * lines_per_page
-    end_idx = start_idx + lines_per_page
-    page_lines = lines_to_render[start_idx:end_idx]
+    # Dynamic vertical height slicing for 100% page budget alignment with Word layout
+    page_budget = 680  # Max printable height (55pt to 735pt)
+    pages = []
+    current_page = []
+    current_h = 0
+
+    for item in lines_to_render:
+        itype = item.get("type")
+        h = item.get("height", 20)
+        margin_top = 10 if itype == "h1" else (8 if itype == "h2" else 0)
+        margin_bottom = 4 if itype in ("h1", "h2") else (2 if itype == "bullet" else 4)
+        item_total = h + margin_top + margin_bottom
+
+        if current_page and (current_h + item_total > page_budget):
+            pages.append(current_page)
+            current_page = [item]
+            current_h = item_total
+        else:
+            current_page.append(item)
+            current_h += item_total
+
+    if current_page:
+        pages.append(current_page)
+
+    page_lines = pages[page - 1] if (1 <= page <= len(pages)) else []
 
     elements_svg = []
     y_cursor = 55
@@ -160,16 +181,20 @@ def generate_fallback_svg_page(session_dir: str, page: int = 1, prefix: str = "f
         h = item.get("height", 20)
 
         if itype == "h1":
+            y_cursor += 10
             elements_svg.append(
                 f'<text x="45" y="{y_cursor}" font-family="Calibri, sans-serif" font-size="18" font-weight="800" fill="{item.get("color", "#1E3A8A")}">{text}</text>'
             )
             elements_svg.append(
                 f'<line x1="45" y1="{y_cursor+6}" x2="555" y2="{y_cursor+6}" stroke="{item.get("color", "#1E3A8A")}" stroke-width="2" stroke-opacity="0.3"/>'
             )
+            y_cursor += h + 4
         elif itype == "h2":
+            y_cursor += 8
             elements_svg.append(
                 f'<text x="45" y="{y_cursor}" font-family="Calibri, sans-serif" font-size="15" font-weight="700" fill="{item.get("color", "#2563EB")}">{text}</text>'
             )
+            y_cursor += h + 4
         elif itype == "toc":
             elements_svg.append(
                 f'<rect x="45" y="{y_cursor-14}" width="510" height="28" fill="#EFF6FF" rx="4" stroke="#BFDBFE" stroke-width="1"/>'
@@ -177,6 +202,7 @@ def generate_fallback_svg_page(session_dir: str, page: int = 1, prefix: str = "f
             elements_svg.append(
                 f'<text x="60" y="{y_cursor+4}" font-family="Calibri, sans-serif" font-size="12" font-weight="700" fill="#1D4ED8">📋 {text}</text>'
             )
+            y_cursor += h + 4
         elif itype == "bullet":
             if item.get("is_first"):
                 elements_svg.append(
@@ -185,16 +211,17 @@ def generate_fallback_svg_page(session_dir: str, page: int = 1, prefix: str = "f
             elements_svg.append(
                 f'<text x="65" y="{y_cursor}" font-family="Calibri, sans-serif" font-size="12.5" fill="#334155">{text}</text>'
             )
+            y_cursor += h + 2
         elif itype == "p":
             elements_svg.append(
                 f'<text x="45" y="{y_cursor}" font-family="Calibri, sans-serif" font-size="12" fill="#475569">{text}</text>'
             )
+            y_cursor += h + 4
         elif itype == "original_p":
             elements_svg.append(
                 f'<text x="45" y="{y_cursor}" font-family="Times New Roman, serif" font-size="12" fill="#1E293B">{text}</text>'
             )
-
-        y_cursor += h
+            y_cursor += h + 4
 
     if not elements_svg:
         elements_svg.append(
@@ -327,12 +354,22 @@ def get_total_pages_count(session_dir: str, prefix: str = "formatted_page") -> i
         try:
             from docx import Document
             doc = Document(doc_path)
-            lines = 0
+            total_h = 0
             for p in doc.paragraphs:
                 text = p.text.strip()
-                if text:
-                    lines += max(1, math.ceil(len(text) / 75))
-            return max(1, math.ceil(lines / 24))
+                if not text:
+                    continue
+                style_name = (p.style.name or "").lower()
+                is_h1 = "heading 1" in style_name or "title" in style_name
+                is_h2 = "heading 2" in style_name or "heading 3" in style_name
+                lines_count = max(1, math.ceil(len(text) / 75))
+                h = lines_count * (26 if is_h1 else (22 if is_h2 else 19))
+                margin_top = 10 if is_h1 else (8 if is_h2 else 0)
+                margin_bottom = 4 if (is_h1 or is_h2) else 4
+                total_h += h + margin_top + margin_bottom
+
+            page_budget = 680
+            return max(1, math.ceil(total_h / page_budget))
         except Exception:
             pass
 
