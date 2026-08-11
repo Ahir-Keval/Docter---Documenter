@@ -1,9 +1,9 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate, Navigate } from 'react-router-dom';
 import { useAppStore } from '../store/session';
 import { apiClient } from '../api/client';
 import { motion } from 'framer-motion';
-import { CheckCircle2, CircleDashed, FileSearch, Paintbrush, AlignLeft, LayoutPanelLeft, Clock } from 'lucide-react';
+import { CheckCircle2, CircleDashed, FileSearch, Paintbrush, AlignLeft, LayoutPanelLeft } from 'lucide-react';
 
 const STAGES = [
   { id: 'parsing', label: 'Parsing Document', icon: FileSearch },
@@ -17,21 +17,11 @@ const ProcessingPage: React.FC = () => {
   const { sessionId, plan, selectedTemplate, strictMode } = useAppStore();
   const [currentStage, setCurrentStage] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const [elapsedMs, setElapsedMs] = useState(0);
-  
-  const startTimeRef = useRef(Date.now());
-  const timerRef = useRef<any>(null);
 
   useEffect(() => {
     if (!sessionId || !plan) return;
 
     let isMounted = true;
-    startTimeRef.current = Date.now();
-
-    // Live millisecond timer
-    timerRef.current = setInterval(() => {
-      setElapsedMs(Date.now() - startTimeRef.current);
-    }, 50);
 
     const runFormatting = async () => {
       try {
@@ -56,17 +46,15 @@ const ProcessingPage: React.FC = () => {
         ]);
 
         if (isMounted) {
-          if (timerRef.current) clearInterval(timerRef.current);
           setCurrentStage(STAGES.length); // All 4 stages complete
 
-          // Brief delay so user sees 100% checkmarks + final elapsed time
+          // Brief delay so user sees 100% checkmarks
           setTimeout(() => {
             navigate('/preview');
           }, 600);
         }
       } catch (err: any) {
         if (isMounted) {
-          if (timerRef.current) clearInterval(timerRef.current);
           setError(err.message || 'Formatting failed');
         }
       }
@@ -76,7 +64,6 @@ const ProcessingPage: React.FC = () => {
 
     return () => {
       isMounted = false;
-      if (timerRef.current) clearInterval(timerRef.current);
     };
   }, [sessionId, plan, selectedTemplate, strictMode, navigate]);
 
@@ -93,31 +80,11 @@ const ProcessingPage: React.FC = () => {
   }
 
   const progressPercent = Math.min((currentStage / STAGES.length) * 100, 100);
-  const elapsedFormatted = (elapsedMs / 1000).toFixed(1);
 
   return (
     <div className="container flex-center" style={{ minHeight: '60vh' }}>
       <div style={{ maxWidth: '600px', width: '100%', textAlign: 'center' }}>
-        <h1 className="h1" style={{ textAlign: 'center', marginBottom: '0.5rem' }}>Formatting your Document</h1>
-        
-        {/* Rendering Time Badge */}
-        <div style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: '0.45rem',
-          backgroundColor: currentStage >= STAGES.length ? '#D1FAE5' : 'var(--bg-panel)',
-          color: currentStage >= STAGES.length ? '#047857' : 'var(--primary)',
-          padding: '0.35rem 0.9rem',
-          borderRadius: '20px',
-          border: `1px solid ${currentStage >= STAGES.length ? '#10B981' : 'var(--border)'}`,
-          fontSize: '0.88rem',
-          fontWeight: 700,
-          marginBottom: '2rem',
-          transition: 'all 0.2s ease'
-        }}>
-          <Clock size={16} color={currentStage >= STAGES.length ? "#047857" : "var(--accent)"} />
-          <span>{currentStage >= STAGES.length ? `Completed in ${elapsedFormatted}s` : `Rendering Time: ${elapsedFormatted}s`}</span>
-        </div>
+        <h1 className="h1" style={{ textAlign: 'center', marginBottom: '2rem' }}>Formatting your Document</h1>
         
         <div className="card" style={{ textAlign: 'left' }}>
           <div style={{ height: '8px', backgroundColor: 'var(--bg-panel)', borderRadius: '4px', overflow: 'hidden', marginBottom: '2rem' }}>
