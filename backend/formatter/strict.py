@@ -489,17 +489,9 @@ def enforce_text_alignment_and_indentation(
                     current_pt = pf.left_indent.pt if pf.left_indent is not None else 0.0
                 except Exception:
                     current_pt = 0.0
-                    
-                try:
-                    current_right_pt = pf.right_indent.pt if pf.right_indent is not None else 0.0
-                except Exception:
-                    current_right_pt = 0.0
 
-                # If both left and right indents are > 10pt, it's likely a manually squeezed layout (e.g. text inside a floating box shape)
-                is_bounded = current_pt > 10.0 and current_right_pt > 10.0
-
-                # Only reset small accidental left indents (<= 144pt / 2in); preserve intentional right-side header indents or bounded boxes
-                if 3.0 < current_pt <= 144.0 and not is_bounded:
+                # Only reset small accidental left indents (<= 24pt); preserve intentional larger indents (e.g. text manually aligned inside a floating box)
+                if 3.0 < current_pt <= 24.0:
                     pf.left_indent = Pt(0.0)
                     adjusted_count += 1
 
