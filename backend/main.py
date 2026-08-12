@@ -354,7 +354,8 @@ async def analyze_document(
 @app.get("/health")
 async def health_check():
     """Lightweight endpoint to keep the server awake."""
-    return {"status": "ok", "timestamp": datetime.utcnow().isoformat()}
+    import time
+    return {"status": "ok", "timestamp": time.time()}
 
 @app.get("/templates")
 async def get_templates():
