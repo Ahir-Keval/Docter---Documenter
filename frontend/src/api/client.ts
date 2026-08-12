@@ -218,7 +218,7 @@ export const apiClient = {
     return parseJsonResponse(res);
   },
   
-  async getPreview(sessionId: string, page: number, mode: 'formatted' | 'original' = 'formatted'): Promise<{
+  async getPreview(sessionId: string, page: number, mode: 'formatted' | 'original' = 'formatted', fast: boolean = false): Promise<{
     image_base64?: string;
     image_data?: string;
     format?: string;
@@ -228,7 +228,7 @@ export const apiClient = {
     max_total_pages?: number;
     mode?: string;
   }> {
-    const res = await apiFetch(`${API_BASE}/preview-image/${sessionId}/${page}?mode=${mode}`);
+    const res = await apiFetch(`${API_BASE}/preview-image/${sessionId}/${page}?mode=${mode}&fast=${fast}`);
     return parseJsonResponse(res);
   },
   

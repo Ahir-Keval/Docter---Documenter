@@ -148,7 +148,7 @@ const PreviewPage: React.FC = () => {
     setErrorFormatted(null);
     try {
       const targetPage = Math.min(page, formattedTotalPages);
-      const res = await apiClient.getPreview(sessionId, targetPage, 'formatted');
+      const res = await apiClient.getPreview(sessionId, targetPage, 'formatted', true);
       const rawImg = res.image_base64 || res.image_data || '';
       const svgContent = decodeBase64Svg(rawImg);
       if (svgContent) {
@@ -184,7 +184,7 @@ const PreviewPage: React.FC = () => {
       setErrorOriginal(null);
       try {
         const targetPage = Math.min(page, originalTotalPages);
-        const res = await apiClient.getPreview(sessionId, targetPage, 'original');
+        const res = await apiClient.getPreview(sessionId, targetPage, 'original', true);
         if (isMounted) {
           const rawImg = res.image_base64 || res.image_data || '';
           const svgContent = decodeBase64Svg(rawImg);
@@ -498,7 +498,7 @@ const PreviewPage: React.FC = () => {
                         );
                       })}
                       <label title="Pick Custom Color" style={{ position: 'relative', width: '24px', height: '24px', borderRadius: '50%', background: 'conic-gradient(red, yellow, green, cyan, blue, magenta, red)', border: '1px solid rgba(0,0,0,0.25)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                        <input type="color" value={`#${accentColor}`} onChange={(e) => setAccentColor(e.target.value.replace('#', ''))} style={{ opacity: 0, width: '100%', height: '100%', cursor: 'pointer', position: 'absolute', top: 0, left: 0 }} />
+                        <input type="color" value={`#${accentColor}`.toLowerCase()} onChange={(e) => setAccentColor(e.target.value.replace('#', ''))} style={{ opacity: 0, width: '100%', height: '100%', cursor: 'pointer', position: 'absolute', top: 0, left: 0 }} />
                       </label>
                     </div>
                   </div>

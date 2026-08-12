@@ -156,11 +156,11 @@ def normalize_text_content(doc: Document) -> int:
         if not runs:
             continue
 
-        # Strip leading whitespace from first run if it's pure whitespace
+        # Strip leading whitespace from first run (including literal tabs)
         first = runs[0]
-        stripped_first = first.text.lstrip()
-        if stripped_first != first.text and not first.text.strip():
-            first.text = ''
+        stripped_first = first.text.lstrip(' \t\xA0')
+        if stripped_first != first.text:
+            first.text = stripped_first
             fixed += 1
 
         # Strip trailing whitespace from last run
@@ -502,9 +502,20 @@ def enforce_text_alignment_and_indentation(
                 except Exception:
                     current_pt = 0.0
 
-                # Only reset small accidental left indents (<= 24pt); preserve intentional larger indents (e.g. text manually aligned inside a floating box)
-                if 3.0 < current_pt <= 24.0:
+                # Reset ALL accidental left indents on body paragraphs to strictly align with the left margin
+                if current_pt > 3.0:
                     pf.left_indent = Pt(0.0)
+                    adjusted_count += 1
+                
+                # Also reset first line indent unless the profile explicitly requires it
+                try:
+                    current_first_line = pf.first_line_indent.pt if pf.first_line_indent is not None else 0.0
+                except Exception:
+                    current_first_line = 0.0
+                    
+                target_first_line = profile.body_first_line_indent_inches * 72.0 if getattr(profile, 'body_first_line_indent_inches', 0.0) else 0.0
+                if abs(current_first_line - target_first_line) > 3.0:
+                    pf.first_line_indent = Pt(target_first_line)
                     adjusted_count += 1
 
                 if role == "body_paragraph" and len(text) > 120 and "\t" not in text:

@@ -355,6 +355,7 @@ async def get_templates():
 async def approve_plan(
     session_id: str,
     plan: Dict[str, Any],
+    background_tasks: BackgroundTasks,
     template_name: str = "Business Report",
     strict_mode: bool = False,
     current_user: dict = Depends(get_current_user),
@@ -405,6 +406,9 @@ async def approve_plan(
         user_id=current_user["id"],
     )
 
+    from backend.preview.render import render_document_preview
+    background_tasks.add_task(render_document_preview, out_path, session_dir, prefix="formatted_page", force_rerender=True)
+
     return {"status": "success", "session_id": session_id, "file_ready": True}
 
 
@@ -422,7 +426,7 @@ class CustomStyleRequest(BaseModel):
 
 
 @app.post("/customize/{session_id}")
-async def customize_style(session_id: str, req: CustomStyleRequest, current_user: dict = Depends(get_current_user)):
+async def customize_style(session_id: str, req: CustomStyleRequest, background_tasks: BackgroundTasks, current_user: dict = Depends(get_current_user)):
     """Re-formats the document with custom user style overrides and updates previews."""
     session_dir = SessionManager.get_session_dir(session_id)
     doc_path = os.path.join(session_dir, "original.docx")
@@ -493,13 +497,14 @@ async def customize_style(session_id: str, req: CustomStyleRequest, current_user
             except Exception:
                 pass
 
-    render_document_preview(out_path, session_dir, prefix="formatted_page", force_rerender=True)
+    from backend.preview.render import render_document_preview
+    background_tasks.add_task(render_document_preview, out_path, session_dir, prefix="formatted_page", force_rerender=True)
 
     return {"status": "success", "session_id": session_id, "file_ready": True}
 
 @app.get("/preview-image/{session_id}/{page}")
 @app.get("/preview/{session_id}/{page}")
-async def get_preview(session_id: str, page: int, mode: str = "formatted", current_user: dict = Depends(get_current_user)):
+async def get_preview(session_id: str, page: int, mode: str = "formatted", fast: bool = False, current_user: dict = Depends(get_current_user)):
     """Return PNG preview image or SVG fallback for a page (mode: 'formatted' or 'original')"""
     session_dir = SessionManager.get_session_dir(session_id)
     target_filename = "original.docx" if mode == "original" else "formatted.docx"
@@ -507,10 +512,11 @@ async def get_preview(session_id: str, page: int, mode: str = "formatted", curre
 
     prefix = "original_page" if mode == "original" else "formatted_page"
 
-    # Only invoke render pipeline if preview PNG slides do not exist yet
-    has_slides = any(f.startswith(f"{prefix}-") and f.endswith(".png") for f in os.listdir(session_dir)) if os.path.exists(session_dir) else False
-    if not has_slides:
-        render_document_preview(doc_path, session_dir, prefix=prefix)
+    # Only invoke render pipeline if preview PNG slides do not exist yet and fast=False
+    if not fast:
+        has_slides = any(f.startswith(f"{prefix}-") and f.endswith(".png") for f in os.listdir(session_dir)) if os.path.exists(session_dir) else False
+        if not has_slides:
+            render_document_preview(doc_path, session_dir, prefix=prefix)
 
     img_base64 = get_page_image_base64(session_dir, page, prefix=prefix)
     total_pages = get_total_pages_count(session_dir, prefix=prefix)
