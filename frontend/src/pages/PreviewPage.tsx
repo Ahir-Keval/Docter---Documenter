@@ -37,22 +37,7 @@ const PreviewPage: React.FC = () => {
   const [formattedSvgHtml, setFormattedSvgHtml] = useState<string | null>(null);
   const [originalSvgHtml, setOriginalSvgHtml] = useState<string | null>(null);
 
-  const decodeBase64Svg = (rawBase64: string): string | null => {
-    try {
-      if (rawBase64.startsWith('<svg')) {
-        return rawBase64.replace(/<svg\s+([^>]*)\s*>/i, (_match, attrs) => {
-          return `<svg ${attrs} style="width: 100%; height: auto; display: block;">`;
-        });
-      }
-      const decoded = atob(rawBase64);
-      if (decoded.trim().startsWith('<svg')) {
-        return decoded.replace(/<svg\s+([^>]*)\s*>/i, (_match, attrs) => {
-          return `<svg ${attrs} style="width: 100%; height: auto; display: block;">`;
-        });
-      }
-    } catch {}
-    return null;
-  };
+
 
   // Full Page Lightbox Modal State
   const [modalImage, setModalImage] = useState<{ src: string; title: string } | null>(null);
@@ -138,8 +123,6 @@ const PreviewPage: React.FC = () => {
   const [accentColor, setAccentColor] = useState('111827');
   const [autoNumberHeadings, setAutoNumberHeadings] = useState(false);
   const [addToc, setAddToc] = useState(false);
-
-  const isInitialRender = useRef(true);
 
   // Fetch formatted preview (clamped to available pages)
   const fetchFormatted = async () => {
