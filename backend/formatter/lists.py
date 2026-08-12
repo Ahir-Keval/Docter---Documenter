@@ -42,11 +42,41 @@ def apply_lists(doc: Document, document_model: DocumentModel):
             blocks_and_elements.append((block, None))
             current_index += 1
 
+    # 1.5 Expand multiline paragraphs that have soft breaks (\n) and multiple list items
+    expanded_blocks = []
+    import copy
+    for block, el in blocks_and_elements:
+        if isinstance(block, Paragraph) and '\n' in block.text:
+            lines = block.text.split('\n')
+            bullets = [line for line in lines if MANUAL_LIST_PREFIX_PATTERN.match(line)]
+            if len(bullets) > 1:
+                # Need to split this paragraph into multiple paragraphs
+                new_paragraphs = []
+                for line in lines:
+                    new_p = block.insert_paragraph_before(line)
+                    new_p.style = block.style
+                    new_paragraphs.append(new_p)
+                
+                # Remove original block
+                p_element = block._element
+                p_element.getparent().remove(p_element)
+                block._element = block._p = None
+
+                # Expand the list of elements for the grouping logic
+                for new_p in new_paragraphs:
+                    # Give it a cloned element so indent logic still applies based on original element
+                    cloned_el = copy.deepcopy(el) if el else ElementModel(id=-1, text=new_p.text.strip(), role="list_item")
+                    cloned_el.text = new_p.text
+                    expanded_blocks.append((new_p, cloned_el))
+                continue
+        
+        expanded_blocks.append((block, el))
+
     # 2. Group contiguous list items
     list_groups = []
     current_group = []
 
-    for block, el in blocks_and_elements:
+    for block, el in expanded_blocks:
         if el is not None and isinstance(block, Paragraph):
             current_group.append((block, el))
         else:
