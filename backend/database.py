@@ -284,24 +284,38 @@ def get_all_history(user_id: Any) -> Dict[str, List[Dict[str, Any]]]:
                     except Exception:
                         pass
 
-            return {"documents": docs_list, "batches": batches_list}
+
         except Exception as e:
             print(f"Supabase error in get_all_history: {e}")
 
-    try:
-        conn = get_db_connection()
-        cursor = conn.cursor()
-        cursor.execute("SELECT * FROM documents ORDER BY created_at DESC LIMIT 50")
-        docs_list = [dict(row) for row in cursor.fetchall()]
+    if not docs_list and not batches_list:
+        try:
+            conn = get_db_connection()
+            cursor = conn.cursor()
+            cursor.execute("SELECT * FROM documents ORDER BY created_at DESC LIMIT 50")
+            docs_list = [dict(row) for row in cursor.fetchall()]
 
-        cursor.execute("SELECT * FROM batches ORDER BY created_at DESC LIMIT 50")
-        batches_list = [dict(row) for row in cursor.fetchall()]
-        conn.close()
-    except Exception:
-        pass
+            cursor.execute("SELECT * FROM batches ORDER BY created_at DESC LIMIT 50")
+            batches_list = [dict(row) for row in cursor.fetchall()]
+            conn.close()
+        except Exception:
+            pass
+
+    now = datetime.utcnow()
+    def attach_days_left(record: dict):
+        try:
+            created = datetime.fromisoformat(record["created_at"])
+            age = now - created
+            days_left = max(0, 7 - age.days)
+            record["days_left"] = days_left
+        except Exception:
+            record["days_left"] = 7
+        return record
+
+    docs_list = [attach_days_left(d) for d in docs_list]
+    batches_list = [attach_days_left(b) for b in batches_list]
 
     return {"documents": docs_list, "batches": batches_list}
-
 def delete_history_record(record_type: str, record_id: str, user_id: Any) -> bool:
     """Deletes a document or batch record from Supabase and SQLite, enforcing ownership."""
     supabase = get_supabase_client()
