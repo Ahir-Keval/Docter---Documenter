@@ -128,9 +128,7 @@ const HistoryPage: React.FC = () => {
     if (selectedDocIds.length === 0) return;
     if (!window.confirm(`Are you sure you want to delete ${selectedDocIds.length} selected document(s)?`)) return;
     try {
-      for (const sessionId of selectedDocIds) {
-        await apiClient.deleteHistory('document', sessionId);
-      }
+      await Promise.all(selectedDocIds.map(sessionId => apiClient.deleteHistory('document', sessionId)));
       setSelectedDocIds([]);
       fetchHistory();
     } catch (err: any) {
@@ -158,9 +156,7 @@ const HistoryPage: React.FC = () => {
     if (selectedBatchIds.length === 0) return;
     if (!window.confirm(`Are you sure you want to delete ${selectedBatchIds.length} selected batch(es)?`)) return;
     try {
-      for (const batchId of selectedBatchIds) {
-        await apiClient.deleteHistory('batch', batchId);
-      }
+      await Promise.all(selectedBatchIds.map(batchId => apiClient.deleteHistory('batch', batchId)));
       setSelectedBatchIds([]);
       fetchHistory();
     } catch (err: any) {

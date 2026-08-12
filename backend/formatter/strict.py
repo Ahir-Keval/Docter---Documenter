@@ -69,7 +69,11 @@ def remove_blank_paragraphs(doc: Document) -> int:
     seen_text = False
 
     for para_el in body.iterchildren(qn('w:p')):
-        # Check if paragraph contains images, drawings, pictures, or breaks
+        # Remove manual page breaks to let the layout engine handle pagination
+        for br in para_el.xpath('.//w:br[@w:type="page"]'):
+            br.getparent().remove(br)
+
+        # Check if paragraph contains images, drawings, pictures, or breaks (excluding the page breaks we just removed)
         has_media_or_break = (
             len(para_el.xpath('.//w:drawing | .//w:pict | .//w:object | .//w:br | .//w:sym')) > 0
         )
@@ -314,6 +318,11 @@ def enforce_body_paragraph_formatting(
         if block.alignment is not None and block.alignment not in (WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.RIGHT) and block.alignment != target_align:
             block.alignment = target_align
             changed = True
+            
+        # Strip manual page break before so content flows naturally
+        if pf.page_break_before:
+            pf.page_break_before = False
+            changed = True
 
         if changed:
             normalized += 1
@@ -364,13 +373,16 @@ def enforce_heading_formatting(
         level = _ROLE_TO_LEVEL.get(role)
         changed = False
 
-        # Enforce Widow & Orphan Protection on Headings
+        # Enforce Widow & Orphan Protection on Headings, and remove manual page breaks
         pf = block.paragraph_format
         if not pf.keep_with_next:
             pf.keep_with_next = True
             changed = True
         if not pf.widow_control:
             pf.widow_control = True
+            changed = True
+        if pf.page_break_before:
+            pf.page_break_before = False
             changed = True
 
         # Strip direct run formatting on headings so style takes over
