@@ -77,7 +77,7 @@ export const Footer: React.FC = () => {
           </p>
 
           <a
-            href="https://www.linkedin.com/in/keval-bambhaniya?utm_source=share_via&utm_content=profile&utm_medium=member_android"
+            href="https://www.linkedin.com/in/keval-bambhaniya"
             target="_blank"
             rel="noopener noreferrer"
             style={{

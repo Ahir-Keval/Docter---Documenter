@@ -28,11 +28,15 @@ def apply_lists(doc: Document, document_model: DocumentModel):
             if not text_strip:
                 continue
             element = element_map.get(current_index)
-            is_list_p = (
-                (element and element.role == "list_item") or
-                (block.style and block.style.name and block.style.name.startswith("List")) or
-                bool(MANUAL_LIST_PREFIX_PATTERN.match(text_strip))
-            )
+            
+            is_list_p = False
+            if not (element and element.role == "heading"):
+                is_list_p = (
+                    (element and element.role == "list_item") or
+                    (block.style and block.style.name and block.style.name.startswith("List")) or
+                    bool(MANUAL_LIST_PREFIX_PATTERN.match(text_strip))
+                )
+            
             if is_list_p:
                 blocks_and_elements.append((block, element or ElementModel(id=-1, text=text_strip, role="list_item")))
             else:
@@ -122,12 +126,16 @@ def apply_lists(doc: Document, document_model: DocumentModel):
                     list_level = 1
 
             is_numbered = bool(re.match(r'^\s*(\d+|[a-zA-Z]|\(\d+\))[\.\)]', text_lstrip))
+            has_prefix = bool(MANUAL_LIST_PREFIX_PATTERN.match(text_lstrip)) or is_numbered
 
             # Strip manual bullet/number text FIRST before applying list styles
             _strip_manual_bullet(block)
 
             # Apply style
-            if is_numbered:
+            if not has_prefix and (block.style and "Continue" in block.style.name or True):
+                # If it doesn't have a bullet/number prefix, treat as list continuation
+                style_name = 'List Continue 3' if list_level == 2 else ('List Continue 2' if list_level == 1 else 'List Continue')
+            elif is_numbered:
                 style_name = 'List Number 3' if list_level == 2 else ('List Number 2' if list_level == 1 else 'List Number')
             else:
                 style_name = 'List Bullet 3' if list_level == 2 else ('List Bullet 2' if list_level == 1 else 'List Bullet')
@@ -137,7 +145,10 @@ def apply_lists(doc: Document, document_model: DocumentModel):
             # Enforce exact uniform alignment & hanging indent
             base_indent = 0.25 + (0.25 * list_level)
             block.paragraph_format.left_indent = Inches(base_indent)
-            block.paragraph_format.first_line_indent = Inches(-0.25)
+            if not has_prefix:
+                block.paragraph_format.first_line_indent = Inches(0)
+            else:
+                block.paragraph_format.first_line_indent = Inches(-0.25)
             block.paragraph_format.space_before = Pt(0)
             block.paragraph_format.space_after = Pt(2)
             block.alignment = WD_ALIGN_PARAGRAPH.LEFT
