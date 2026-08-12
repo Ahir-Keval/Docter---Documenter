@@ -148,16 +148,10 @@ const PreviewPage: React.FC = () => {
     setErrorFormatted(null);
     try {
       const targetPage = Math.min(page, formattedTotalPages);
-      const res = await apiClient.getPreview(sessionId, targetPage, 'formatted', true);
+      const res = await apiClient.getPreview(sessionId, targetPage, 'formatted');
       const rawImg = res.image_base64 || res.image_data || '';
-      const svgContent = decodeBase64Svg(rawImg);
-      if (svgContent) {
-        setFormattedSvgHtml(svgContent);
-        setFormattedSrc('');
-      } else {
-        setFormattedSvgHtml(null);
-        setFormattedSrc(`data:image/png;base64,${rawImg}`);
-      }
+      setFormattedSvgHtml(null);
+      setFormattedSrc(`data:image/png;base64,${rawImg}`);
       if (res.total_pages) setFormattedTotalPages(res.total_pages);
       if (res.formatted_total_pages) setFormattedTotalPages(res.formatted_total_pages);
       if (res.original_total_pages) setOriginalTotalPages(res.original_total_pages);
@@ -184,17 +178,11 @@ const PreviewPage: React.FC = () => {
       setErrorOriginal(null);
       try {
         const targetPage = Math.min(page, originalTotalPages);
-        const res = await apiClient.getPreview(sessionId, targetPage, 'original', true);
+        const res = await apiClient.getPreview(sessionId, targetPage, 'original');
         if (isMounted) {
           const rawImg = res.image_base64 || res.image_data || '';
-          const svgContent = decodeBase64Svg(rawImg);
-          if (svgContent) {
-            setOriginalSvgHtml(svgContent);
-            setOriginalSrc('');
-          } else {
-            setOriginalSvgHtml(null);
-            setOriginalSrc(`data:image/png;base64,${rawImg}`);
-          }
+          setOriginalSvgHtml(null);
+          setOriginalSrc(`data:image/png;base64,${rawImg}`);
           if (res.total_pages) setOriginalTotalPages(res.total_pages);
           if (res.formatted_total_pages) setFormattedTotalPages(res.formatted_total_pages);
           if (res.original_total_pages) setOriginalTotalPages(res.original_total_pages);
@@ -213,45 +201,29 @@ const PreviewPage: React.FC = () => {
     return () => { isMounted = false; };
   }, [sessionId, page, viewMode]);
 
-  // REACTIVE AUTOMATIC STYLING: Automatically re-formats document live upon selection change
-  useEffect(() => {
+  // MANUAL STYLING: Apply changes when user clicks the button
+  const handleApplyChanges = async () => {
     if (!sessionId) return;
-    if (isInitialRender.current) {
-      isInitialRender.current = false;
-      return;
+    setCustomizing(true);
+    try {
+      await apiClient.customizeStyle(sessionId, {
+        font_family: fontFamily,
+        body_font_size_pt: bodyFontSizePt,
+        h1_size_pt: h1SizePt,
+        h2_size_pt: h2SizePt,
+        line_spacing: lineSpacing,
+        margin_inches: marginInches,
+        accent_color: accentColor,
+        auto_number_headings: autoNumberHeadings,
+        add_toc: addToc
+      });
+      await fetchFormatted();
+    } catch (err: any) {
+      console.error('Failed customizer update:', err);
+    } finally {
+      setCustomizing(false);
     }
-
-    let isMounted = true;
-    const autoApply = async () => {
-      setCustomizing(true);
-      try {
-        await apiClient.customizeStyle(sessionId, {
-          font_family: fontFamily,
-          body_font_size_pt: bodyFontSizePt,
-          h1_size_pt: h1SizePt,
-          h2_size_pt: h2SizePt,
-          line_spacing: lineSpacing,
-          margin_inches: marginInches,
-          accent_color: accentColor,
-          auto_number_headings: autoNumberHeadings,
-          add_toc: addToc
-        });
-        if (isMounted) {
-          await fetchFormatted();
-        }
-      } catch (err: any) {
-        console.error('Failed reactive customizer update:', err);
-      } finally {
-        if (isMounted) setCustomizing(false);
-      }
-    };
-
-    const timer = setTimeout(autoApply, 150);
-    return () => {
-      isMounted = false;
-      clearTimeout(timer);
-    };
-  }, [fontFamily, bodyFontSizePt, h1SizePt, h2SizePt, lineSpacing, marginInches, accentColor, autoNumberHeadings, addToc, sessionId]);
+  };
 
   if (!sessionId) return <Navigate to="/" replace />;
 
@@ -511,6 +483,20 @@ const PreviewPage: React.FC = () => {
                     <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer', color: '#92400E' }}>
                       <input type="checkbox" checked={addToc} onChange={(e) => setAddToc(e.target.checked)} /> Include Table of Contents
                     </label>
+                    <button
+                      onClick={handleApplyChanges}
+                      disabled={customizing}
+                      style={{
+                        marginTop: '0.5rem', padding: '0.6rem 0', borderRadius: '6px',
+                        backgroundColor: '#D97706', color: 'white', fontWeight: 600, fontSize: '0.8rem',
+                        cursor: customizing ? 'not-allowed' : 'pointer', border: 'none',
+                        display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem',
+                        boxShadow: 'var(--shadow-sm)', opacity: customizing ? 0.7 : 1
+                      }}
+                    >
+                      {customizing ? <RefreshCw size={14} className="spin" /> : <Check size={14} />}
+                      {customizing ? 'Applying...' : 'Apply Changes'}
+                    </button>
                   </div>
                 </div>
               </motion.div>

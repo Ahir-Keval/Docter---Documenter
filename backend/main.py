@@ -355,7 +355,6 @@ async def get_templates():
 async def approve_plan(
     session_id: str,
     plan: Dict[str, Any],
-    background_tasks: BackgroundTasks,
     template_name: str = "Business Report",
     strict_mode: bool = False,
     current_user: dict = Depends(get_current_user),
@@ -407,7 +406,7 @@ async def approve_plan(
     )
 
     from backend.preview.render import render_document_preview
-    background_tasks.add_task(render_document_preview, out_path, session_dir, prefix="formatted_page", force_rerender=True)
+    render_document_preview(out_path, session_dir, prefix="formatted_page", force_rerender=True)
 
     return {"status": "success", "session_id": session_id, "file_ready": True}
 
@@ -426,7 +425,7 @@ class CustomStyleRequest(BaseModel):
 
 
 @app.post("/customize/{session_id}")
-async def customize_style(session_id: str, req: CustomStyleRequest, background_tasks: BackgroundTasks, current_user: dict = Depends(get_current_user)):
+async def customize_style(session_id: str, req: CustomStyleRequest, current_user: dict = Depends(get_current_user)):
     """Re-formats the document with custom user style overrides and updates previews."""
     session_dir = SessionManager.get_session_dir(session_id)
     doc_path = os.path.join(session_dir, "original.docx")
@@ -498,7 +497,7 @@ async def customize_style(session_id: str, req: CustomStyleRequest, background_t
                 pass
 
     from backend.preview.render import render_document_preview
-    background_tasks.add_task(render_document_preview, out_path, session_dir, prefix="formatted_page", force_rerender=True)
+    render_document_preview(out_path, session_dir, prefix="formatted_page", force_rerender=True)
 
     return {"status": "success", "session_id": session_id, "file_ready": True}
 
