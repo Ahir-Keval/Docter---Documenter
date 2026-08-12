@@ -135,7 +135,7 @@ const PreviewPage: React.FC = () => {
   const [h2SizePt, setH2SizePt] = useState(13.0);
   const [lineSpacing, setLineSpacing] = useState(1.15);
   const [marginInches, setMarginInches] = useState(1.0);
-  const [accentColor, setAccentColor] = useState('1E3A8A');
+  const [accentColor, setAccentColor] = useState('111827');
   const [autoNumberHeadings, setAutoNumberHeadings] = useState(false);
   const [addToc, setAddToc] = useState(false);
 

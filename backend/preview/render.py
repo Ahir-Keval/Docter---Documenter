@@ -29,7 +29,7 @@ def generate_fallback_svg_page(session_dir: str, page: int = 1, prefix: str = "f
         target_filename = "original.docx"
         doc_path = os.path.join(session_dir, target_filename)
 
-    accent_color = "#1E3A8A"
+    accent_color = "#111827"
     font_family = "Calibri, sans-serif"
 
     options_path = os.path.join(session_dir, "custom_options.json")
@@ -51,7 +51,9 @@ def generate_fallback_svg_page(session_dir: str, page: int = 1, prefix: str = "f
         try:
             from backend.parser.extractor import iter_block_items
             from backend.formatter.tables import _is_layout_table
+            from docx import Document
 
+            doc = Document(doc_path)
             for block in iter_block_items(doc):
                 if type(block).__name__ == "Table":
                     if _is_layout_table(block):
