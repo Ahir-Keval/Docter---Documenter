@@ -52,6 +52,11 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+@app.on_event("startup")
+def startup_event():
+    from backend.database import init_db
+    init_db()
+
 # ── Auth Schemas ────────────────────────────────────────────────────────────
 
 class RegisterRequest(BaseModel):
@@ -350,6 +355,16 @@ async def analyze_document(
 async def get_templates():
     """Return available template options for the frontend."""
     return {"templates": list_templates()}
+
+@app.get("/cron/cleanup")
+async def cron_cleanup():
+    """Endpoint for external cron services (e.g. Vercel Cron) to clean up expired documents."""
+    try:
+        from backend.database import cleanup_expired_records
+        results = cleanup_expired_records(days=7)
+        return {"status": "success", "message": "Cleanup completed", "details": results}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
 @app.post("/approve/{session_id}")
 async def approve_plan(
