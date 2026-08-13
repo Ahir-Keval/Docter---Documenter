@@ -68,7 +68,9 @@ def get_font_size_pt(run):
 
 def process_paragraph(paragraph: Paragraph, element_id: int, position_index: int) -> ElementModel | None:
     text = paragraph.text
-    style_name = paragraph.style.name if paragraph.style else "Normal"
+    style_name = "Normal"
+    if paragraph.style and getattr(paragraph.style, "name", None):
+        style_name = paragraph.style.name
     
     # Process runs and coalesce
     runs_models = []
@@ -157,7 +159,7 @@ def process_table(table: Table, element_id: int, position_index: int) -> Element
         element_type="table",
         text=text,
         runs=[], # Tables have complex inner runs, we simplify for now
-        style_name=table.style.name if table.style else "Table Grid",
+        style_name=(table.style.name if (table.style and table.style.name) else "Table Grid"),
         char_count=len(text),
         position_index=position_index
     )

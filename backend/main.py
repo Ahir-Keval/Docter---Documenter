@@ -266,17 +266,19 @@ def upload_document(
     current_user: dict = Depends(get_current_user),
 ):
     """Accept .docx, store in session temp dir, return session_id"""
-    if not file.filename.endswith(".docx"):
+    filename = getattr(file, "filename", "") or "document.docx"
+    valid_mime = file.content_type == "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    if not filename.endswith(".docx") and not valid_mime:
         raise HTTPException(status_code=400, detail="Only .docx files are supported")
 
     session_id = SessionManager.create_session()
     content = file.file.read()
     doc_path = SessionManager.save_upload(session_id, content)
     save_document_record(
-        session_id, file.filename, os.path.getsize(doc_path),
+        session_id, filename, os.path.getsize(doc_path),
         status="uploaded", user_id=current_user["id"]
     )
-    return {"session_id": session_id, "filename": file.filename}
+    return {"session_id": session_id, "filename": filename}
 
 @app.post("/analyze/{session_id}")
 async def analyze_document(
@@ -695,14 +697,18 @@ def upload_batch_files(
     if not files:
         raise HTTPException(status_code=400, detail="No files provided")
 
+    valid_files = []
     for file in files:
-        if not file.filename.endswith(".docx"):
-            raise HTTPException(status_code=400, detail=f"File {file.filename} is not a .docx file")
+        filename = getattr(file, "filename", "") or "document.docx"
+        valid_mime = file.content_type == "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        if not filename.endswith(".docx") and not valid_mime:
+            raise HTTPException(status_code=400, detail=f"File {filename} is not a .docx file")
+        valid_files.append((filename, file))
 
     from backend.storage.batch import BatchManager
     batch_id = BatchManager.create_batch()
     
-    file_contents = [(file.filename, file.file.read()) for file in files]
+    file_contents = [(filename, f.file.read()) for filename, f in valid_files]
     items = BatchManager.save_batch_uploads(batch_id, file_contents)
     save_batch_record(batch_id, len(items), status="ready", user_id=current_user["id"])
 

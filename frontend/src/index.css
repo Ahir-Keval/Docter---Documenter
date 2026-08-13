@@ -105,9 +105,11 @@ body {
   color: white;
 }
 
-.btn-primary:hover {
-  background-color: var(--primary-hover);
-  box-shadow: 0 4px 14px 0 rgba(26, 39, 68, 0.39);
+@media (hover: hover) {
+  .btn-primary:hover {
+    background-color: var(--primary-hover);
+    box-shadow: 0 4px 14px 0 rgba(26, 39, 68, 0.39);
+  }
 }
 
 .btn-primary:active {
@@ -121,10 +123,12 @@ body {
   border: 1px solid var(--border);
 }
 
-.btn-secondary:hover {
-  background-color: var(--bg-panel);
-  border-color: #d1d5db;
-  box-shadow: 0 2px 8px 0 rgba(0, 0, 0, 0.05);
+@media (hover: hover) {
+  .btn-secondary:hover {
+    background-color: var(--bg-panel);
+    border-color: #d1d5db;
+    box-shadow: 0 2px 8px 0 rgba(0, 0, 0, 0.05);
+  }
 }
 
 .btn-secondary:active {
@@ -141,9 +145,11 @@ body {
   transition: box-shadow 0.25s ease, border-color 0.25s ease;
 }
 
-.card:hover {
-  box-shadow: var(--shadow-md);
-  border-color: #D1D5DB;
+@media (hover: hover) {
+  .card:hover {
+    box-shadow: var(--shadow-md);
+    border-color: #D1D5DB;
+  }
 }
 
 .card-static,
@@ -175,14 +181,16 @@ body {
   border-radius: 2px;
 }
 
-.nav-item-link:hover {
-  color: var(--accent) !important;
-  background-color: transparent;
-}
+@media (hover: hover) {
+  .nav-item-link:hover {
+    color: var(--accent) !important;
+    background-color: transparent;
+  }
 
-.nav-item-link:hover::after {
-  width: 75%;
-  opacity: 1;
+  .nav-item-link:hover::after {
+    width: 75%;
+    opacity: 1;
+  }
 }
 
 .user-avatar-link {
@@ -191,9 +199,11 @@ body {
   border-radius: 50%;
 }
 
-.user-avatar-link:hover {
-  background-color: transparent;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+@media (hover: hover) {
+  .user-avatar-link:hover {
+    background-color: transparent;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+  }
 }
 
 /* Typography Classes */
