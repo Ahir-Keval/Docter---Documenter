@@ -267,7 +267,7 @@ function Header() {
 function App() {
   return (
     <BrowserRouter>
-      <div className="min-h-screen" style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+      <div className="min-h-screen" style={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column' }}>
         <Header />
         
         <main style={{ flex: 1, padding: '1.5rem 0' }}>

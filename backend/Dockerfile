@@ -26,4 +26,4 @@ EXPOSE 8000
 
 # Start Uvicorn backend server
 RUN pip install --no-cache-dir gunicorn
-CMD ["sh", "-c", "gunicorn backend.main:app -w 1 -k uvicorn.workers.UvicornWorker --bind 0.0.0.0:${PORT:-8000}"]
+CMD ["sh", "-c", "gunicorn backend.main:app -w 1 -k uvicorn.workers.UvicornWorker --timeout 120 --bind 0.0.0.0:${PORT:-8000}"]

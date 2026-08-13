@@ -133,8 +133,13 @@ const PreviewPage: React.FC = () => {
       const targetPage = Math.min(page, formattedTotalPages);
       const res = await apiClient.getPreview(sessionId, targetPage, 'formatted');
       const rawImg = res.image_base64 || res.image_data || '';
-      setFormattedSvgHtml(null);
-      setFormattedSrc(`data:image/png;base64,${rawImg}`);
+      if (res.format === 'svg') {
+        setFormattedSvgHtml(rawImg);
+        setFormattedSrc(null);
+      } else {
+        setFormattedSvgHtml(null);
+        setFormattedSrc(`data:image/png;base64,${rawImg}`);
+      }
       if (res.total_pages) setFormattedTotalPages(res.total_pages);
       if (res.formatted_total_pages) setFormattedTotalPages(res.formatted_total_pages);
       if (res.original_total_pages) setOriginalTotalPages(res.original_total_pages);
@@ -164,8 +169,13 @@ const PreviewPage: React.FC = () => {
         const res = await apiClient.getPreview(sessionId, targetPage, 'original');
         if (isMounted) {
           const rawImg = res.image_base64 || res.image_data || '';
-          setOriginalSvgHtml(null);
-          setOriginalSrc(`data:image/png;base64,${rawImg}`);
+          if (res.format === 'svg') {
+            setOriginalSvgHtml(rawImg);
+            setOriginalSrc(null);
+          } else {
+            setOriginalSvgHtml(null);
+            setOriginalSrc(`data:image/png;base64,${rawImg}`);
+          }
           if (res.total_pages) setOriginalTotalPages(res.total_pages);
           if (res.formatted_total_pages) setFormattedTotalPages(res.formatted_total_pages);
           if (res.original_total_pages) setOriginalTotalPages(res.original_total_pages);
@@ -230,7 +240,7 @@ const PreviewPage: React.FC = () => {
   const displayedOriginalPage = Math.min(page, originalTotalPages);
 
   return (
-    <motion.div className="preview-page-wrapper" initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ display: 'flex', height: 'calc(100vh - 64px)', gap: 0, overflow: 'hidden', backgroundColor: 'var(--bg-main)' }}>
+    <motion.div className="preview-page-wrapper" initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ display: 'flex', height: 'calc(100dvh - 64px)', gap: 0, overflow: 'hidden', backgroundColor: 'var(--bg-main)' }}>
 
       {/* ── Toast Notification ── */}
       {toast && (

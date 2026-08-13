@@ -28,7 +28,7 @@ const ProtectedRoute: React.FC = () => {
 
   if (isChecking) {
     return (
-      <div style={{ height: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <div style={{ height: '100dvh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <Loader2 className="spinner" size={32} color="var(--accent)" />
       </div>
     );

@@ -328,7 +328,7 @@ body {
   .preview-page-wrapper {
     flex-direction: column !important;
     height: auto !important;
-    min-height: calc(100vh - 64px) !important;
+    min-height: calc(100dvh - 64px) !important;
     overflow-y: auto !important;
   }
 
@@ -383,7 +383,7 @@ body {
     padding: 1rem !important;
     gap: 1.5rem !important;
     height: auto !important;
-    min-height: 100vh !important;
+    min-height: 100dvh !important;
   }
 }
 

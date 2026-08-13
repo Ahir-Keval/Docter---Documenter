@@ -146,7 +146,8 @@ def update_profile(req: ProfileUpdateRequest, user: dict = Depends(get_current_u
 
 main_dir = os.path.dirname(os.path.abspath(__file__))
 if os.getenv("VERCEL") or not os.access(main_dir, os.W_OK):
-    AVATARS_DIR = "/tmp/avatars"
+    import tempfile
+    AVATARS_DIR = os.path.join(tempfile.gettempdir(), "avatars")
 else:
     AVATARS_DIR = os.path.join(main_dir, "sessions", "avatars")
 

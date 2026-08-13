@@ -145,7 +145,7 @@ export const InteractiveStorytelling: React.FC = () => {
       style={{
         position: 'relative',
         width: '100%',
-        height: isMobile ? 'auto' : '100vh',
+        height: isMobile ? 'auto' : '100dvh',
         backgroundColor: 'var(--bg-main)',
         color: 'var(--primary)',
         overflow: isMobile ? 'visible' : 'hidden',

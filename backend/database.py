@@ -7,7 +7,8 @@ from backend.supabase_client import get_supabase_client
 # On Vercel serverless, use /tmp directory which is writable
 db_dir = os.path.dirname(os.path.abspath(__file__))
 if os.getenv("VERCEL") or not os.access(db_dir, os.W_OK):
-    DB_PATH = "/tmp/app.sqlite"
+    import tempfile
+    DB_PATH = os.path.join(tempfile.gettempdir(), "app.sqlite")
 else:
     DB_PATH = os.path.join(db_dir, "app.sqlite")
 

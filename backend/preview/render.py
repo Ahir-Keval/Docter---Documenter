@@ -297,7 +297,12 @@ def render_document_preview(doc_path: str, output_dir: str, prefix: str = "forma
     if not os.path.exists(doc_path):
         return False
 
+    import sys
     soffice_bin = shutil.which("soffice") or shutil.which("libreoffice")
+    if not soffice_bin and sys.platform == "win32":
+        win_path = r"C:\Program Files\LibreOffice\program\soffice.exe"
+        if os.path.exists(win_path):
+            soffice_bin = win_path
     if not soffice_bin:
         print("[Preview Engine] LibreOffice not installed on serverless host — clean SVG preview engine activated.")
         return True
@@ -316,13 +321,16 @@ def render_document_preview(doc_path: str, output_dir: str, prefix: str = "forma
                 except Exception:
                     pass
 
-    unique_profile_dir = os.path.join("/tmp", f"soffice_prof_{uuid.uuid4().hex}")
+    import tempfile
+    unique_profile_dir = os.path.join(tempfile.gettempdir(), f"soffice_prof_{uuid.uuid4().hex}")
     os.makedirs(unique_profile_dir, exist_ok=True)
 
-    lock_file_path = os.path.join("/tmp", "soffice_global_execution.lock")
-    import fcntl
+    lock_file_path = os.path.join(tempfile.gettempdir(), "soffice_global_execution.lock")
+    import sys
     with open(lock_file_path, "w") as lock_file:
-        fcntl.flock(lock_file, fcntl.LOCK_EX)
+        if sys.platform != "win32":
+            import fcntl
+            fcntl.flock(lock_file, fcntl.LOCK_EX)
         try:
             # Re-check if another worker already generated the preview while we were waiting for the lock
             if not force_rerender:
@@ -349,7 +357,9 @@ def render_document_preview(doc_path: str, output_dir: str, prefix: str = "forma
                     except Exception:
                         pass
         finally:
-            fcntl.flock(lock_file, fcntl.LOCK_UN)
+            if sys.platform != "win32":
+                import fcntl
+                fcntl.flock(lock_file, fcntl.LOCK_UN)
 
     base_name = os.path.splitext(os.path.basename(doc_path))[0]
     generated_pdf = os.path.join(output_dir, f"{base_name}.pdf")

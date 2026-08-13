@@ -8,7 +8,8 @@ from backend.storage.cloud_storage import CloudStorageManager
 
 parent_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if os.getenv("VERCEL") or not os.access(parent_dir, os.W_OK):
-    BASE_DIR = "/tmp/sessions"
+    import tempfile
+    BASE_DIR = os.path.join(tempfile.gettempdir(), "sessions")
 else:
     BASE_DIR = os.path.join(parent_dir, "sessions")
 

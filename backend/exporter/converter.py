@@ -13,15 +13,24 @@ def convert_docx_to_pdf(docx_path: str, pdf_path: str) -> bool:
         return False
 
     out_dir = os.path.dirname(pdf_path) or "."
+    import sys
     soffice_bin = shutil.which("soffice") or shutil.which("libreoffice")
+    if not soffice_bin and sys.platform == "win32":
+        win_path = r"C:\Program Files\LibreOffice\program\soffice.exe"
+        if os.path.exists(win_path):
+            soffice_bin = win_path
 
     if soffice_bin:
-        unique_profile_dir = os.path.join("/tmp", f"soffice_prof_{uuid.uuid4().hex}")
+        import tempfile
+        import sys
+        unique_profile_dir = os.path.join(tempfile.gettempdir(), f"soffice_prof_{uuid.uuid4().hex}")
         os.makedirs(unique_profile_dir, exist_ok=True)
-        lock_file_path = os.path.join("/tmp", "soffice_global_execution.lock")
-        import fcntl
+        lock_file_path = os.path.join(tempfile.gettempdir(), "soffice_global_execution.lock")
+        
         with open(lock_file_path, "w") as lock_file:
-            fcntl.flock(lock_file, fcntl.LOCK_EX)
+            if sys.platform != "win32":
+                import fcntl
+                fcntl.flock(lock_file, fcntl.LOCK_EX)
             try:
                 if os.path.exists(pdf_path):
                     return True
@@ -47,7 +56,9 @@ def convert_docx_to_pdf(docx_path: str, pdf_path: str) -> bool:
                     shutil.rmtree(unique_profile_dir, ignore_errors=True)
                 except Exception:
                     pass
-            fcntl.flock(lock_file, fcntl.LOCK_UN)
+            if sys.platform != "win32":
+                import fcntl
+                fcntl.flock(lock_file, fcntl.LOCK_UN)
 
     return _convert_docx_to_pdf_reportlab(docx_path, pdf_path)
 
