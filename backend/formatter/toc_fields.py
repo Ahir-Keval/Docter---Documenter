@@ -18,7 +18,8 @@ def add_toc(doc: Document, depth: int = 3):
     # Count actual section headings in document
     heading_count = 0
     for p in doc.paragraphs:
-        if p.style and p.style.name and "heading" in p.style.name.lower() and p.text.strip():
+        style_name = getattr(p.style, "name", None) if p.style else None
+        if style_name and "heading" in style_name.lower() and p.text.strip():
             heading_count += 1
 
     if heading_count < 3:
@@ -28,7 +29,8 @@ def add_toc(doc: Document, depth: int = 3):
     # Find insertion point (after Title, or at beginning)
     insert_paragraph = None
     for p in doc.paragraphs:
-        if p.style.name == 'Title':
+        style_name = getattr(p.style, "name", None) if p.style else None
+        if style_name == 'Title':
             insert_paragraph = p
             break
             

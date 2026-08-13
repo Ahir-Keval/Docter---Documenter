@@ -271,6 +271,12 @@ def upload_document(
     if not filename.endswith(".docx") and not valid_mime:
         raise HTTPException(status_code=400, detail="Only .docx files are supported")
 
+    file.file.seek(0, 2)
+    file_size = file.file.tell()
+    file.file.seek(0)
+    if file_size > 20 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="File too large. Maximum size is 20MB.")
+        
     session_id = SessionManager.create_session()
     content = file.file.read()
     doc_path = SessionManager.save_upload(session_id, content)
@@ -299,8 +305,11 @@ async def analyze_document(
         
     # Pre-process: split merged paragraphs before parsing
     def _sync_parse():
-        d = docx.Document(doc_path)
-        split_merged_paragraphs(d)
+        try:
+            d = docx.Document(doc_path)
+            split_merged_paragraphs(d)
+        except Exception as e:
+            raise HTTPException(status_code=400, detail=f"Corrupted or invalid Word document: {str(e)}")
         d.save(doc_path)
         d_model = extract_document(doc_path)
         d_model.elements = classify_elements(d_model.elements)
@@ -698,12 +707,18 @@ def upload_batch_files(
         raise HTTPException(status_code=400, detail="No files provided")
 
     valid_files = []
-    for file in files:
-        filename = getattr(file, "filename", "") or "document.docx"
-        valid_mime = file.content_type == "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    for f_obj in files:
+        filename = getattr(f_obj, "filename", "") or "document.docx"
+        valid_mime = f_obj.content_type == "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         if not filename.endswith(".docx") and not valid_mime:
             raise HTTPException(status_code=400, detail=f"File {filename} is not a .docx file")
-        valid_files.append((filename, file))
+            
+        f_obj.file.seek(0, 2)
+        if f_obj.file.tell() > 20 * 1024 * 1024:
+            raise HTTPException(status_code=413, detail=f"File {filename} is too large (max 20MB).")
+        f_obj.file.seek(0)
+            
+        valid_files.append((filename, f_obj))
 
     from backend.storage.batch import BatchManager
     batch_id = BatchManager.create_batch()
@@ -1017,7 +1032,8 @@ def inspect_layout_endpoint(session_id: str, current_user: dict = Depends(get_cu
     headings_without_keep = 0
 
     for p in doc.paragraphs:
-        if p.style and p.style.name and p.style.name.startswith("Heading"):
+        style_name = getattr(p.style, "name", None) if p.style else None
+        if style_name and style_name.startswith("Heading"):
             heading_count += 1
             if not p.paragraph_format.keep_with_next:
                 headings_without_keep += 1
@@ -1050,7 +1066,8 @@ def fix_layout_breaks_endpoint(session_id: str, current_user: dict = Depends(get
     fixed_count = 0
 
     for p in doc.paragraphs:
-        if p.style and p.style.name and p.style.name.startswith("Heading"):
+        style_name = getattr(p.style, "name", None) if p.style else None
+        if style_name and style_name.startswith("Heading"):
             p.paragraph_format.keep_with_next = True
             fixed_count += 1
         p.paragraph_format.widow_control = True
@@ -1085,12 +1102,13 @@ def get_document_paragraphs(session_id: str, current_user: dict = Depends(get_cu
     for idx, p in enumerate(doc.paragraphs):
         text = p.text.strip()
         if text:
-            is_heading = bool(p.style and p.style.name and p.style.name.startswith("Heading"))
+            style_name = getattr(p.style, "name", None) if p.style else None
+            is_heading = bool(style_name and style_name.startswith("Heading"))
             paragraphs.append({
                 "id": idx,
                 "text": text,
                 "is_heading": is_heading,
-                "style": p.style.name if p.style else "Normal"
+                "style": style_name or "Normal"
             })
 
     return {"status": "success", "paragraphs": paragraphs}
@@ -1130,7 +1148,8 @@ def rewrite_whole_document_endpoint(session_id: str, req: DocumentRewriteRequest
     rewritten_count = 0
     for p in doc.paragraphs:
         text = p.text.strip()
-        if not text or (p.style and p.style.name and p.style.name.startswith("Heading")):
+        style_name = getattr(p.style, "name", None) if p.style else None
+        if not text or (style_name and style_name.startswith("Heading")):
             continue
         if len(text.split()) < 3:
             continue

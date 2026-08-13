@@ -156,7 +156,7 @@ def take_snapshots(doc: Document) -> List[ParaSnapshot]:
         snapshots.append(ParaSnapshot(
             index=idx,
             text_preview=block.text.strip()[:80] if not blank else "[BLANK]",
-            style_name=block.style.name if block.style else "Normal",
+            style_name=getattr(block.style, "name", None) if block.style else "Normal",
             font_name=_get_font_name(block),
             font_size_pt=_get_font_size_pt(block),
             line_spacing=_get_line_spacing(block),

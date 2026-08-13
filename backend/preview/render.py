@@ -365,7 +365,7 @@ def render_document_preview(doc_path: str, output_dir: str, prefix: str = "forma
     if os.path.exists(pdf_path):
         try:
             try:
-                import fitz
+                import pymupdf as fitz
             except ImportError:
                 import pymupdf as fitz
 

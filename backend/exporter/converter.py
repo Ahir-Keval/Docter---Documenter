@@ -161,7 +161,8 @@ def _convert_docx_to_pdf_reportlab(docx_path: str, pdf_path: str) -> bool:
                 if not text:
                     continue
 
-                style_name = (p.style.name or "").lower()
+                style_name = getattr(p.style, "name", None) if p.style else None
+                style_name = (style_name or "").lower()
                 escaped_text = text.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
 
                 if "title" in style_name:

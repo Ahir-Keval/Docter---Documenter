@@ -20,7 +20,8 @@ def _is_layout_table(table) -> bool:
         return True
 
     # 2. Check if original style is borderless ("Table Normal" or "None")
-    style_name = (table.style.name if table.style else "").lower()
+    style_obj_name = getattr(table.style, "name", None) if table.style else None
+    style_name = (style_obj_name or "").lower()
     if "normal" in style_name or "none" in style_name or "plain" in style_name:
         borders = tbl_el.xpath('.//w:tblBorders | .//w:tcBorders')
         if not borders:

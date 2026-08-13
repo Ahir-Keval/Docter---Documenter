@@ -31,9 +31,10 @@ def apply_lists(doc: Document, document_model: DocumentModel):
             
             is_list_p = False
             if not (element and element.role == "heading"):
+                style_name = getattr(block.style, "name", None) if block.style else None
                 is_list_p = (
                     (element and element.role == "list_item") or
-                    (block.style and block.style.name and block.style.name.startswith("List")) or
+                    (style_name and style_name.startswith("List")) or
                     bool(MANUAL_LIST_PREFIX_PATTERN.match(text_strip))
                 )
             
@@ -132,7 +133,8 @@ def apply_lists(doc: Document, document_model: DocumentModel):
             _strip_manual_bullet(block)
 
             # Apply style
-            if not has_prefix and (block.style and "Continue" in block.style.name or True):
+            style_name = getattr(block.style, "name", None) if block.style else None
+            if not has_prefix and (style_name and "Continue" in style_name or True):
                 # If it doesn't have a bullet/number prefix, treat as list continuation
                 style_name = 'List Continue 3' if list_level == 2 else ('List Continue 2' if list_level == 1 else 'List Continue')
             elif is_numbered:

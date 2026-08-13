@@ -103,7 +103,7 @@ def audit_document(doc_path: str, document_model: DocumentModel) -> Dict[str, An
     unstyled_tables = 0
     for table in doc.tables:
         header_tr = table.rows[0]._tr.get_or_add_trPr() if table.rows else None
-        if not header_tr or not header_tr.xpath("w:tblHeader"):
+        if header_tr is None or not header_tr.xpath("w:tblHeader"):
             unstyled_tables += 1
 
     if unstyled_tables > 0:

@@ -21,7 +21,7 @@ def extract_text(file_bytes: bytes, filename: str) -> str:
             reader = pypdf.PdfReader(io.BytesIO(file_bytes))
             return "".join([page.extract_text() or "" for page in reader.pages])
         except Exception:
-            import fitz
+            import pymupdf as fitz
             with fitz.open(stream=file_bytes, filetype="pdf") as doc:
                 return "".join([page.get_text() for page in doc])
 

@@ -211,7 +211,7 @@ def strip_outlier_run_formatting(
         # Skip paragraphs inside table cells (layout headers, logo cells, etc.)
         if type(block._parent).__name__ == '_Cell' or _has_media_or_shapes(block):
             continue
-        style_name = block.style.name if block.style else ""
+        style_name = getattr(block.style, "name", None) if block.style else ""
         if style_name.startswith("List") or style_name.startswith("Heading") or style_name in ("Title", "Subtitle"):
             continue
         text_key = block.text.strip()[:120]
@@ -275,7 +275,7 @@ def enforce_body_paragraph_formatting(
         # Skip paragraphs inside table cells (layout headers, logo cells, etc.)
         if type(block._parent).__name__ == '_Cell' or _has_media_or_shapes(block):
             continue
-        style_name = block.style.name if block.style else ""
+        style_name = getattr(block.style, "name", None) if block.style else ""
         if style_name.startswith("List") or style_name.startswith("Heading") or style_name in ("Title", "Subtitle"):
             continue
         text_key = block.text.strip()[:120]
@@ -468,9 +468,10 @@ def enforce_text_alignment_and_indentation(
         current_index += 1
 
         # Determine if paragraph is a list item
+        style_name = getattr(block.style, "name", None) if block.style else None
         is_list = (
             role == "list_item" or
-            (block.style and block.style.name and block.style.name.startswith("List")) or
+            (style_name and style_name.startswith("List")) or
             bool(re.match(r'^\s*([•\-\*o]|\d+[\.\)])\s+', text))
         )
 
