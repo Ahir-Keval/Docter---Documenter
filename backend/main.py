@@ -533,13 +533,6 @@ async def customize_style(session_id: str, req: CustomStyleRequest, current_user
         custom_template=custom_template,
     )
 
-    for fname in os.listdir(session_dir):
-        if (fname.startswith("formatted_page-") or fname.startswith("page-")) and fname.endswith(".png"):
-            try:
-                os.remove(os.path.join(session_dir, fname))
-            except Exception:
-                pass
-
     from backend.preview.render import render_document_preview
     await run_in_threadpool(render_document_preview, out_path, session_dir, prefix="formatted_page", force_rerender=True)
 

@@ -424,6 +424,14 @@ def get_total_pages_count(session_dir: str, prefix: str = "formatted_page") -> i
     if not os.path.exists(doc_path):
         doc_path = os.path.join(session_dir, "original.docx")
 
+    cache_file = os.path.join(session_dir, f"{prefix}_page_count.txt")
+    if os.path.exists(cache_file):
+        try:
+            with open(cache_file, "r") as f:
+                return int(f.read().strip())
+        except Exception:
+            pass
+
     if os.path.exists(doc_path):
         try:
             from docx import Document
@@ -433,7 +441,7 @@ def get_total_pages_count(session_dir: str, prefix: str = "formatted_page") -> i
                 text = p.text.strip()
                 if not text:
                     continue
-                style_name = (p.style.name or "").lower()
+                style_name = (getattr(p.style, "name", "") or "").lower()
                 is_h1 = "heading 1" in style_name or "title" in style_name
                 is_h2 = "heading 2" in style_name or "heading 3" in style_name
                 lines_count = max(1, math.ceil(len(text) / 75))
@@ -443,7 +451,13 @@ def get_total_pages_count(session_dir: str, prefix: str = "formatted_page") -> i
                 total_h += h + margin_top + margin_bottom
 
             page_budget = 560
-            return max(1, math.ceil(total_h / page_budget))
+            result = max(1, math.ceil(total_h / page_budget))
+            try:
+                with open(cache_file, "w") as f:
+                    f.write(str(result))
+            except Exception:
+                pass
+            return result
         except Exception:
             pass
 

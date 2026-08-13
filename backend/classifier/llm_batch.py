@@ -24,14 +24,23 @@ async def refine_classifications_with_llm(elements: List[ElementModel], provider
         }
         batch_items.append(item)
         
-    # Call LLM
-    results = await provider.classify_batch(batch_items)
+    # Call LLM in chunks to prevent timeouts on massive documents
+    chunk_size = 40
+    results = []
+    for i in range(0, len(batch_items), chunk_size):
+        chunk = batch_items[i:i+chunk_size]
+        try:
+            chunk_res = await provider.classify_batch(chunk)
+            if chunk_res:
+                results.extend(chunk_res)
+        except Exception:
+            pass # Continue with what we have
     
     if not results:
         return elements # Fallback to rule-based on failure
         
     # Map results back to elements
-    result_map = {res.get("id"): res.get("role") for res in results if "id" in res and "role" in res}
+    result_map = {res.get("id"): res.get("role") for res in results if isinstance(res, dict) and "id" in res and "role" in res}
     
     for el in low_conf_elements:
         if el.id in result_map:
