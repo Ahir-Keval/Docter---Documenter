@@ -43,7 +43,7 @@ def convert_docx_to_pdf(docx_path: str, pdf_path: str) -> bool:
                     "--outdir", out_dir,
                     docx_path,
                 ]
-                res = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+                res = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=90)
                 expected_pdf = os.path.join(out_dir, os.path.splitext(os.path.basename(docx_path))[0] + ".pdf")
                 if os.path.exists(expected_pdf):
                     if expected_pdf != pdf_path:

@@ -347,7 +347,7 @@ def render_document_preview(doc_path: str, output_dir: str, prefix: str = "forma
                         "--convert-to", "pdf",
                         "--outdir", output_dir,
                         doc_path
-                    ], check=True, capture_output=True, timeout=35)
+                    ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=90)
                 except Exception as e:
                     print(f"LibreOffice conversion notice: {e}")
                     return True
@@ -398,7 +398,7 @@ def render_document_preview(doc_path: str, output_dir: str, prefix: str = "forma
                 "-png",
                 pdf_path,
                 png_prefix
-            ], check=True, capture_output=True, timeout=30)
+            ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=45)
         except Exception as e:
             print(f"pdftoppm notice: {e}")
 
