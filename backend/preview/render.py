@@ -319,24 +319,37 @@ def render_document_preview(doc_path: str, output_dir: str, prefix: str = "forma
     unique_profile_dir = os.path.join("/tmp", f"soffice_prof_{uuid.uuid4().hex}")
     os.makedirs(unique_profile_dir, exist_ok=True)
 
-    with _soffice_lock:
+    lock_file_path = os.path.join("/tmp", f"soffice_conversion_{uuid.uuid3(uuid.NAMESPACE_URL, doc_path).hex}.lock")
+    import fcntl
+    with open(lock_file_path, "w") as lock_file:
+        fcntl.flock(lock_file, fcntl.LOCK_EX)
         try:
-            subprocess.run([
-                soffice_bin,
-                f"-env:UserInstallation=file://{unique_profile_dir}",
-                "--headless",
-                "--convert-to", "pdf",
-                "--outdir", output_dir,
-                doc_path
-            ], check=True, capture_output=True, timeout=35)
-        except Exception as e:
-            print(f"LibreOffice conversion notice: {e}")
-            return True
+            # Re-check if another worker already generated the preview while we were waiting for the lock
+            if not force_rerender:
+                has_pngs = any(f.startswith(f"{prefix}-") and f.endswith(".png") for f in os.listdir(output_dir))
+                if has_pngs:
+                    return True
+
+            with _soffice_lock:
+                try:
+                    subprocess.run([
+                        soffice_bin,
+                        f"-env:UserInstallation=file://{unique_profile_dir}",
+                        "--headless",
+                        "--convert-to", "pdf",
+                        "--outdir", output_dir,
+                        doc_path
+                    ], check=True, capture_output=True, timeout=35)
+                except Exception as e:
+                    print(f"LibreOffice conversion notice: {e}")
+                    return True
+                finally:
+                    try:
+                        shutil.rmtree(unique_profile_dir, ignore_errors=True)
+                    except Exception:
+                        pass
         finally:
-            try:
-                shutil.rmtree(unique_profile_dir, ignore_errors=True)
-            except Exception:
-                pass
+            fcntl.flock(lock_file, fcntl.LOCK_UN)
 
     base_name = os.path.splitext(os.path.basename(doc_path))[0]
     generated_pdf = os.path.join(output_dir, f"{base_name}.pdf")

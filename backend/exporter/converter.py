@@ -18,28 +18,36 @@ def convert_docx_to_pdf(docx_path: str, pdf_path: str) -> bool:
     if soffice_bin:
         unique_profile_dir = os.path.join("/tmp", f"soffice_prof_{uuid.uuid4().hex}")
         os.makedirs(unique_profile_dir, exist_ok=True)
-        try:
-            cmd = [
-                soffice_bin,
-                f"-env:UserInstallation=file://{unique_profile_dir}",
-                "--headless",
-                "--convert-to", "pdf",
-                "--outdir", out_dir,
-                docx_path,
-            ]
-            res = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
-            expected_pdf = os.path.join(out_dir, os.path.splitext(os.path.basename(docx_path))[0] + ".pdf")
-            if os.path.exists(expected_pdf):
-                if expected_pdf != pdf_path:
-                    shutil.move(expected_pdf, pdf_path)
-                return True
-        except Exception as e:
-            print(f"[PDF Exporter] LibreOffice notice: {e}. Switching to instant python PDF generator.")
-        finally:
+        lock_file_path = os.path.join("/tmp", f"soffice_export_{uuid.uuid3(uuid.NAMESPACE_URL, docx_path).hex}.lock")
+        import fcntl
+        with open(lock_file_path, "w") as lock_file:
+            fcntl.flock(lock_file, fcntl.LOCK_EX)
             try:
-                shutil.rmtree(unique_profile_dir, ignore_errors=True)
-            except Exception:
-                pass
+                if os.path.exists(pdf_path):
+                    return True
+                
+                cmd = [
+                    soffice_bin,
+                    f"-env:UserInstallation=file://{unique_profile_dir}",
+                    "--headless",
+                    "--convert-to", "pdf",
+                    "--outdir", out_dir,
+                    docx_path,
+                ]
+                res = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+                expected_pdf = os.path.join(out_dir, os.path.splitext(os.path.basename(docx_path))[0] + ".pdf")
+                if os.path.exists(expected_pdf):
+                    if expected_pdf != pdf_path:
+                        shutil.move(expected_pdf, pdf_path)
+                    return True
+            except Exception as e:
+                print(f"[PDF Exporter] LibreOffice notice: {e}. Switching to instant python PDF generator.")
+            finally:
+                try:
+                    shutil.rmtree(unique_profile_dir, ignore_errors=True)
+                except Exception:
+                    pass
+            fcntl.flock(lock_file, fcntl.LOCK_UN)
 
     return _convert_docx_to_pdf_reportlab(docx_path, pdf_path)
 
