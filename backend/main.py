@@ -275,8 +275,8 @@ def upload_document(
     file.file.seek(0, 2)
     file_size = file.file.tell()
     file.file.seek(0)
-    if file_size > 20 * 1024 * 1024:
-        raise HTTPException(status_code=413, detail="File too large. Maximum size is 20MB.")
+    if file_size > 5 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Dofa render upr free tier user karu hu to 5mb sudhi ma j upload krje Doc")
         
     session_id = SessionManager.create_session()
     content = file.file.read()
@@ -708,8 +708,8 @@ def upload_batch_files(
             raise HTTPException(status_code=400, detail=f"File {filename} is not a .docx file")
             
         f_obj.file.seek(0, 2)
-        if f_obj.file.tell() > 20 * 1024 * 1024:
-            raise HTTPException(status_code=413, detail=f"File {filename} is too large (max 20MB).")
+        if f_obj.file.tell() > 5 * 1024 * 1024:
+            raise HTTPException(status_code=413, detail=f"File {filename} is too large (max 5MB).")
         f_obj.file.seek(0)
             
         valid_files.append((filename, f_obj))
