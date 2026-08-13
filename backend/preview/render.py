@@ -381,7 +381,7 @@ def render_document_preview(doc_path: str, output_dir: str, prefix: str = "forma
 
             doc = fitz.open(pdf_path)
             for i, page_obj in enumerate(doc):
-                pix = page_obj.get_pixmap(dpi=300)
+                pix = page_obj.get_pixmap(dpi=150)
                 img_path = os.path.join(output_dir, f"{prefix}-{i+1}.png")
                 pix.save(img_path)
             return True
@@ -394,7 +394,7 @@ def render_document_preview(doc_path: str, output_dir: str, prefix: str = "forma
         try:
             subprocess.run([
                 pdftoppm_bin,
-                "-r", "300",
+                "-r", "150",
                 "-png",
                 pdf_path,
                 png_prefix
