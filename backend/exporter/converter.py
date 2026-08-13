@@ -18,7 +18,7 @@ def convert_docx_to_pdf(docx_path: str, pdf_path: str) -> bool:
     if soffice_bin:
         unique_profile_dir = os.path.join("/tmp", f"soffice_prof_{uuid.uuid4().hex}")
         os.makedirs(unique_profile_dir, exist_ok=True)
-        lock_file_path = os.path.join("/tmp", f"soffice_export_{uuid.uuid3(uuid.NAMESPACE_URL, docx_path).hex}.lock")
+        lock_file_path = os.path.join("/tmp", "soffice_global_execution.lock")
         import fcntl
         with open(lock_file_path, "w") as lock_file:
             fcntl.flock(lock_file, fcntl.LOCK_EX)
