@@ -377,7 +377,7 @@ async def cron_cleanup():
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.post("/approve/{session_id}")
-async def approve_plan(
+def approve_plan(
     session_id: str,
     plan: Dict[str, Any],
     template_name: str = "Business Report",
@@ -402,7 +402,7 @@ async def approve_plan(
             d_model = extract_document(doc_path)
             d_model.elements = classify_elements(d_model.elements)
             return d_model
-        document_model = await run_in_threadpool(_parse)
+        document_model = _parse()
 
     # Also check if strict_mode is embedded in the plan items
     plan_items = plan.get("items", [])
@@ -412,8 +412,7 @@ async def approve_plan(
     )
     effective_strict = strict_mode or has_strict_item
 
-    await run_in_threadpool(
-        run_formatting_pipeline,
+    run_formatting_pipeline(
         input_path=doc_path,
         output_path=out_path,
         document_model=document_model,
@@ -423,7 +422,7 @@ async def approve_plan(
         session_dir=session_dir,
     )
 
-    changes = await run_in_threadpool(load_changes, session_dir)
+    changes = load_changes(session_dir)
     save_document_record(
         session_id=session_id,
         filename="formatted.docx",
@@ -536,7 +535,7 @@ async def customize_style(session_id: str, req: CustomStyleRequest, current_user
 
 @app.get("/preview-image/{session_id}/{page}")
 @app.get("/preview/{session_id}/{page}")
-async def get_preview(session_id: str, page: int, mode: str = "formatted", fast: bool = False, current_user: dict = Depends(get_current_user)):
+def get_preview(session_id: str, page: int, mode: str = "formatted", fast: bool = False, current_user: dict = Depends(get_current_user)):
     """Return PNG preview image or SVG fallback for a page (mode: 'formatted' or 'original')"""
     session_dir = SessionManager.get_session_dir(session_id)
     target_filename = "original.docx" if mode == "original" else "formatted.docx"
@@ -549,9 +548,9 @@ async def get_preview(session_id: str, page: int, mode: str = "formatted", fast:
         has_slides = any(f.startswith(f"{prefix}-") and f.endswith(".png") for f in os.listdir(session_dir)) if os.path.exists(session_dir) else False
         if not has_slides:
             from backend.preview.render import render_document_preview
-            await run_in_threadpool(render_document_preview, doc_path, session_dir, prefix=prefix)
+            render_document_preview(doc_path, session_dir, prefix=prefix)
 
-    img_base64 = await run_in_threadpool(get_page_image_base64, session_dir, page, prefix=prefix)
+    img_base64 = get_page_image_base64(session_dir, page, prefix=prefix)
     total_pages = get_total_pages_count(session_dir, prefix=prefix)
     formatted_pages = get_total_pages_count(session_dir, prefix="formatted_page")
     original_pages = get_total_pages_count(session_dir, prefix="original_page")
@@ -571,7 +570,7 @@ async def get_preview(session_id: str, page: int, mode: str = "formatted", fast:
     }
 
 @app.get("/download/{session_id}")
-async def download_document(session_id: str, current_user: dict = Depends(get_current_user)):
+def download_document(session_id: str, current_user: dict = Depends(get_current_user)):
     """Stream the formatted .docx (or original if formatted not generated yet)"""
     formatted_path = SessionManager.ensure_session_file(session_id, "formatted.docx")
     
@@ -589,7 +588,7 @@ async def download_document(session_id: str, current_user: dict = Depends(get_cu
     )
 
 @app.get("/download-pdf/{session_id}")
-async def download_pdf_document(session_id: str, current_user: dict = Depends(get_current_user)):
+def download_pdf_document(session_id: str, current_user: dict = Depends(get_current_user)):
     """Stream the formatted PDF version"""
     from backend.exporter.converter import convert_docx_to_pdf
     formatted_path = SessionManager.ensure_session_file(session_id, "formatted.docx")
@@ -601,7 +600,7 @@ async def download_pdf_document(session_id: str, current_user: dict = Depends(ge
 
     pdf_path = SessionManager.ensure_session_file(session_id, "formatted.pdf")
     if not os.path.exists(pdf_path):
-        success = await run_in_threadpool(convert_docx_to_pdf, formatted_path, pdf_path)
+        success = convert_docx_to_pdf(formatted_path, pdf_path)
         if not success or not os.path.exists(pdf_path):
             return FileResponse(
                 path=formatted_path,
