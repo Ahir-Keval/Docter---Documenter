@@ -35,13 +35,12 @@ class SessionManager:
         return local_path
         
     @staticmethod
-    async def save_upload(session_id: str, file: UploadFile) -> str:
+    def save_upload(session_id: str, content: bytes) -> str:
         session_dir = SessionManager.get_session_dir(session_id)
         file_path = os.path.join(session_dir, "original.docx")
         
-        async with aiofiles.open(file_path, 'wb') as out_file:
-            content = await file.read()
-            await out_file.write(content)
+        with open(file_path, 'wb') as out_file:
+            out_file.write(content)
             
         # Sync to cloud storage if enabled
         CloudStorageManager.upload_file(file_path, f"{session_id}/original.docx")

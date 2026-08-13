@@ -4,6 +4,7 @@ import json
 import re
 import requests
 from docx import Document as DocxDocument
+from backend.rag.config import rag_settings
 from openpyxl import load_workbook
 from pptx import Presentation
 from langchain_text_splitters import RecursiveCharacterTextSplitter

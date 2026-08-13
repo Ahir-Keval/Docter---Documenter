@@ -347,18 +347,40 @@ def delete_history_record(record_type: str, record_id: str, user_id: Any) -> boo
     return True
 
 def save_chat_message(session_id: str, role: str, content: str):
-    """Saves a user or assistant chat message to SQLite database."""
+    """Saves a user or assistant chat message to Supabase (if available) and SQLite."""
+    supabase = get_supabase_client()
+    created_at = datetime.utcnow().isoformat()
+    if supabase:
+        try:
+            supabase.table("document_chats").insert({
+                "session_id": session_id,
+                "role": role,
+                "content": content,
+                "created_at": created_at
+            }).execute()
+        except Exception as e:
+            print(f"Supabase error in save_chat_message: {e}")
+
     conn = get_db_connection()
     cursor = conn.cursor()
     cursor.execute(
         "INSERT INTO document_chats (session_id, role, content, created_at) VALUES (?, ?, ?, ?)",
-        (session_id, role, content, datetime.utcnow().isoformat())
+        (session_id, role, content, created_at)
     )
     conn.commit()
     conn.close()
 
 def get_chat_history(session_id: str) -> List[Dict[str, str]]:
-    """Fetches saved Q&A chat history for a session."""
+    """Fetches saved Q&A chat history for a session from Supabase or SQLite."""
+    supabase = get_supabase_client()
+    if supabase:
+        try:
+            res = supabase.table("document_chats").select("*").eq("session_id", session_id).order("id").execute()
+            if res.data:
+                return [{"role": r["role"], "content": r["content"]} for r in res.data]
+        except Exception as e:
+            print(f"Supabase error in get_chat_history: {e}")
+
     conn = get_db_connection()
     cursor = conn.cursor()
     cursor.execute(

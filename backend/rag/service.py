@@ -103,7 +103,7 @@ class RAGService:
         from backend.database import save_chat_message
         save_chat_message(session_id, "user", question)
 
-        async def answer_stream():
+        def answer_stream():
             full_answer = ""
             for chunk in generate_answer(question, relevant_chunks, history, api_key=api_key):
                 full_answer += chunk

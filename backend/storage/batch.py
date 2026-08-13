@@ -8,6 +8,8 @@ from typing import List, Dict, Any, Optional
 from fastapi import UploadFile
 from backend.storage.session import SessionManager, BASE_DIR
 
+BATCH_BASE_DIR = os.path.join(BASE_DIR, "batches")
+
 try:
     os.makedirs(BATCH_BASE_DIR, exist_ok=True)
 except Exception:
@@ -26,18 +28,18 @@ class BatchManager:
         return os.path.join(BATCH_BASE_DIR, batch_id)
 
     @staticmethod
-    async def save_batch_uploads(batch_id: str, files: List[UploadFile]) -> List[Dict[str, Any]]:
+    def save_batch_uploads(batch_id: str, files: List[tuple]) -> List[Dict[str, Any]]:
         batch_dir = BatchManager.get_batch_dir(batch_id)
         file_items = []
 
-        for idx, file in enumerate(files):
+        for idx, (filename, content) in enumerate(files):
             session_id = SessionManager.create_session()
-            doc_path = await SessionManager.save_upload(session_id, file)
+            doc_path = SessionManager.save_upload(session_id, content)
             
             # Save original filename in session metadata
             meta_path = os.path.join(SessionManager.get_session_dir(session_id), "meta.json")
             with open(meta_path, "w") as f:
-                json.dump({"filename": file.filename, "size": os.path.getsize(doc_path)}, f)
+                json.dump({"filename": filename, "size": len(content)}, f)
 
             item = {
                 "index": idx,

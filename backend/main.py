@@ -3,6 +3,7 @@ import time
 from fastapi import FastAPI, UploadFile, File, HTTPException, BackgroundTasks, Header, Depends, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
+from fastapi.concurrency import run_in_threadpool
 from typing import Dict, Any, List, Optional
 from pydantic import BaseModel, EmailStr
 
@@ -108,17 +109,17 @@ def login(req: LoginRequest, response: Response):
         key="access_token",
         value=token,
         httponly=True,
-        samesite="lax",
+        samesite="none",
         max_age=ACCESS_TOKEN_EXPIRE_HOURS * 3600,
-        secure=False,  # Set to True in production behind HTTPS
+        secure=True,  # Set to True in production behind HTTPS
     )
-    return {"id": user["id"], "email": user["email"], "message": "Logged in successfully."}
+    return {"id": user["id"], "email": user["email"], "message": "Logged in successfully.", "access_token": token}
 
 
 @app.post("/auth/logout")
 def logout(response: Response):
     """Clear the auth cookie."""
-    response.delete_cookie(key="access_token", samesite="lax")
+    response.delete_cookie(key="access_token", samesite="none", secure=True)
     return {"message": "Logged out successfully."}
 
 
@@ -155,7 +156,7 @@ except Exception:
     pass
 
 @app.post("/auth/avatar")
-async def upload_avatar(file: UploadFile = File(...), user: dict = Depends(get_current_user)):
+def upload_avatar(file: UploadFile = File(...), user: dict = Depends(get_current_user)):
     """Upload a custom profile avatar image for the current user."""
     if not file.content_type.startswith("image/"):
         raise HTTPException(status_code=400, detail="Only image files (PNG, JPG, WEBP) are allowed.")
@@ -164,7 +165,7 @@ async def upload_avatar(file: UploadFile = File(...), user: dict = Depends(get_c
     safe_filename = f"avatar_user_{user['id']}{file_ext}"
     local_avatar_path = os.path.join(AVATARS_DIR, safe_filename)
 
-    content = await file.read()
+    content = file.file.read()
     with open(local_avatar_path, "wb") as f:
         f.write(content)
 
@@ -188,7 +189,9 @@ def serve_avatar(filename: str):
     """Serve profile avatar image files."""
     file_path = os.path.join(AVATARS_DIR, filename)
     if not os.path.exists(file_path):
-        raise HTTPException(status_code=404, detail="Avatar image not found.")
+        from backend.storage.cloud_storage import CloudStorageManager
+        if not CloudStorageManager.download_file(f"avatars/{filename}", file_path):
+            raise HTTPException(status_code=404, detail="Avatar image not found.")
     return FileResponse(file_path)
 
 @app.post("/auth/google")
@@ -258,7 +261,7 @@ def google_login(req: GoogleLoginRequest, response: Response):
 
 
 @app.post("/upload")
-async def upload_document(
+def upload_document(
     file: UploadFile = File(...),
     current_user: dict = Depends(get_current_user),
 ):
@@ -267,7 +270,8 @@ async def upload_document(
         raise HTTPException(status_code=400, detail="Only .docx files are supported")
 
     session_id = SessionManager.create_session()
-    doc_path = await SessionManager.save_upload(session_id, file)
+    content = file.file.read()
+    doc_path = SessionManager.save_upload(session_id, content)
     save_document_record(
         session_id, file.filename, os.path.getsize(doc_path),
         status="uploaded", user_id=current_user["id"]
@@ -292,15 +296,15 @@ async def analyze_document(
     start_time = time.time()
         
     # Pre-process: split merged paragraphs before parsing
-    doc = docx.Document(doc_path)
-    split_merged_paragraphs(doc)
-    doc.save(doc_path)
-
-    # 1. Parse
-    document_model = extract_document(doc_path)
-    
-    # 2. Rule-based classification
-    document_model.elements = classify_elements(document_model.elements)
+    def _sync_parse():
+        d = docx.Document(doc_path)
+        split_merged_paragraphs(d)
+        d.save(doc_path)
+        d_model = extract_document(doc_path)
+        d_model.elements = classify_elements(d_model.elements)
+        return d_model
+        
+    document_model = await run_in_threadpool(_sync_parse)
     
     # 3. LLM classification for low confidence
     provider = get_provider(provider_type, api_key, model)
@@ -338,7 +342,7 @@ async def analyze_document(
     ]
     
     # Run Diagnostic Audit
-    audit_report = audit_document(doc_path, document_model)
+    audit_report = await run_in_threadpool(audit_document, doc_path, document_model)
 
     return {
         "session_id": session_id,
@@ -394,8 +398,11 @@ async def approve_plan(
         with open(model_path, "r") as f:
             document_model = DocumentModel.model_validate_json(f.read())
     else:
-        document_model = extract_document(doc_path)
-        document_model.elements = classify_elements(document_model.elements)
+        def _parse():
+            d_model = extract_document(doc_path)
+            d_model.elements = classify_elements(d_model.elements)
+            return d_model
+        document_model = await run_in_threadpool(_parse)
 
     # Also check if strict_mode is embedded in the plan items
     plan_items = plan.get("items", [])
@@ -405,7 +412,8 @@ async def approve_plan(
     )
     effective_strict = strict_mode or has_strict_item
 
-    run_formatting_pipeline(
+    await run_in_threadpool(
+        run_formatting_pipeline,
         input_path=doc_path,
         output_path=out_path,
         document_model=document_model,
@@ -415,7 +423,7 @@ async def approve_plan(
         session_dir=session_dir,
     )
 
-    changes = load_changes(session_dir)
+    changes = await run_in_threadpool(load_changes, session_dir)
     save_document_record(
         session_id=session_id,
         filename="formatted.docx",
@@ -460,8 +468,11 @@ async def customize_style(session_id: str, req: CustomStyleRequest, current_user
         with open(model_path, "r") as f:
             document_model = DocumentModel.model_validate_json(f.read())
     else:
-        document_model = extract_document(doc_path)
-        document_model.elements = classify_elements(document_model.elements)
+        def _parse_custom():
+            d_model = extract_document(doc_path)
+            d_model.elements = classify_elements(d_model.elements)
+            return d_model
+        document_model = await run_in_threadpool(_parse_custom)
 
     from backend.templates import build_custom_template
     custom_template = build_custom_template(
@@ -499,7 +510,8 @@ async def customize_style(session_id: str, req: CustomStyleRequest, current_user
 
     plan = {"items": plan_items}
 
-    run_formatting_pipeline(
+    await run_in_threadpool(
+        run_formatting_pipeline,
         input_path=doc_path,
         output_path=out_path,
         document_model=document_model,
@@ -518,7 +530,7 @@ async def customize_style(session_id: str, req: CustomStyleRequest, current_user
                 pass
 
     from backend.preview.render import render_document_preview
-    render_document_preview(out_path, session_dir, prefix="formatted_page", force_rerender=True)
+    await run_in_threadpool(render_document_preview, out_path, session_dir, prefix="formatted_page", force_rerender=True)
 
     return {"status": "success", "session_id": session_id, "file_ready": True}
 
@@ -536,9 +548,10 @@ async def get_preview(session_id: str, page: int, mode: str = "formatted", fast:
     if not fast:
         has_slides = any(f.startswith(f"{prefix}-") and f.endswith(".png") for f in os.listdir(session_dir)) if os.path.exists(session_dir) else False
         if not has_slides:
-            render_document_preview(doc_path, session_dir, prefix=prefix)
+            from backend.preview.render import render_document_preview
+            await run_in_threadpool(render_document_preview, doc_path, session_dir, prefix=prefix)
 
-    img_base64 = get_page_image_base64(session_dir, page, prefix=prefix)
+    img_base64 = await run_in_threadpool(get_page_image_base64, session_dir, page, prefix=prefix)
     total_pages = get_total_pages_count(session_dir, prefix=prefix)
     formatted_pages = get_total_pages_count(session_dir, prefix="formatted_page")
     original_pages = get_total_pages_count(session_dir, prefix="original_page")
@@ -588,7 +601,7 @@ async def download_pdf_document(session_id: str, current_user: dict = Depends(ge
 
     pdf_path = SessionManager.ensure_session_file(session_id, "formatted.pdf")
     if not os.path.exists(pdf_path):
-        success = convert_docx_to_pdf(formatted_path, pdf_path)
+        success = await run_in_threadpool(convert_docx_to_pdf, formatted_path, pdf_path)
         if not success or not os.path.exists(pdf_path):
             return FileResponse(
                 path=formatted_path,
@@ -675,7 +688,7 @@ class BatchProcessRequest(BaseModel):
 
 
 @app.post("/batch/upload")
-async def upload_batch_files(
+def upload_batch_files(
     files: List[UploadFile] = File(...),
     current_user: dict = Depends(get_current_user),
 ):
@@ -689,7 +702,9 @@ async def upload_batch_files(
 
     from backend.storage.batch import BatchManager
     batch_id = BatchManager.create_batch()
-    items = await BatchManager.save_batch_uploads(batch_id, files)
+    
+    file_contents = [(file.filename, file.file.read()) for file in files]
+    items = BatchManager.save_batch_uploads(batch_id, file_contents)
     save_batch_record(batch_id, len(items), status="ready", user_id=current_user["id"])
 
     return {
@@ -833,7 +848,7 @@ async def get_batch_status(batch_id: str, current_user: dict = Depends(get_curre
 
 
 @app.get("/batch/download-zip/{batch_id}")
-async def download_batch_zip(batch_id: str, current_user: dict = Depends(get_current_user)):
+def download_batch_zip(batch_id: str, current_user: dict = Depends(get_current_user)):
     """Download a .zip package of all formatted documents in the batch."""
     from backend.storage.batch import BatchManager
     zip_path = BatchManager.create_batch_zip(batch_id)
@@ -871,7 +886,7 @@ class QuestionRequest(BaseModel):
 
 
 @app.post("/documents/{session_id}/ask")
-async def ask_question_endpoint(session_id: str, req: QuestionRequest, x_api_key: Optional[str] = Header(None), current_user: dict = Depends(get_current_user)):
+def ask_question_endpoint(session_id: str, req: QuestionRequest, x_api_key: Optional[str] = Header(None), current_user: dict = Depends(get_current_user)):
     """Stream AI Q&A answer using Groq API + Pinecone vector search."""
     from backend.rag.service import RAGService
     return RAGService.ask_question(session_id, req.question, req.history or [], api_key=x_api_key)
@@ -901,7 +916,7 @@ async def clear_chats_endpoint(session_id: str, current_user: dict = Depends(get
 
 
 @app.post("/sample/{sample_type}")
-async def create_sample_session(sample_type: str, current_user: dict = Depends(get_current_user)):
+def create_sample_session(sample_type: str, current_user: dict = Depends(get_current_user)):
     """Generates a sample document session for 1-click testing."""
     from docx import Document
     import uuid
@@ -948,7 +963,7 @@ class RewriteRequest(BaseModel):
 
 
 @app.post("/documents/{session_id}/rewrite")
-async def rewrite_paragraph_endpoint(session_id: str, req: RewriteRequest, x_api_key: Optional[str] = Header(None), current_user: dict = Depends(get_current_user)):
+def rewrite_paragraph_endpoint(session_id: str, req: RewriteRequest, x_api_key: Optional[str] = Header(None), current_user: dict = Depends(get_current_user)):
     """Rewrites paragraph text according to selected tone using Groq API."""
     import groq
     from backend.rag.config import rag_settings
@@ -979,7 +994,7 @@ async def rewrite_paragraph_endpoint(session_id: str, req: RewriteRequest, x_api
 
 
 @app.get("/documents/{session_id}/layout-inspect")
-async def inspect_layout_endpoint(session_id: str, current_user: dict = Depends(get_current_user)):
+def inspect_layout_endpoint(session_id: str, current_user: dict = Depends(get_current_user)):
     """Inspects document layout boundaries, page counts, and orphan/widow risks."""
     from docx import Document
     session_dir = SessionManager.get_session_dir(session_id)
@@ -1015,7 +1030,7 @@ async def inspect_layout_endpoint(session_id: str, current_user: dict = Depends(
 
 
 @app.post("/documents/{session_id}/fix-layout-breaks")
-async def fix_layout_breaks_endpoint(session_id: str, current_user: dict = Depends(get_current_user)):
+def fix_layout_breaks_endpoint(session_id: str, current_user: dict = Depends(get_current_user)):
     """Enforces keep_with_next and widow_control across all headings and paragraphs."""
     from docx import Document
     session_dir = SessionManager.get_session_dir(session_id)
@@ -1049,7 +1064,7 @@ async def fix_layout_breaks_endpoint(session_id: str, current_user: dict = Depen
 
 
 @app.get("/documents/{session_id}/paragraphs")
-async def get_document_paragraphs(session_id: str, current_user: dict = Depends(get_current_user)):
+def get_document_paragraphs(session_id: str, current_user: dict = Depends(get_current_user)):
     """Returns list of text paragraphs from original/formatted document for interactive preview selection."""
     from docx import Document
     session_dir = SessionManager.get_session_dir(session_id)
@@ -1081,7 +1096,7 @@ class DocumentRewriteRequest(BaseModel):
 
 
 @app.post("/documents/{session_id}/rewrite-document")
-async def rewrite_whole_document_endpoint(session_id: str, req: DocumentRewriteRequest, x_api_key: Optional[str] = Header(None), current_user: dict = Depends(get_current_user)):
+def rewrite_whole_document_endpoint(session_id: str, req: DocumentRewriteRequest, x_api_key: Optional[str] = Header(None), current_user: dict = Depends(get_current_user)):
     """Rewrites body paragraphs across the ENTIRE document according to selected tone using Groq API."""
     import groq
     from docx import Document

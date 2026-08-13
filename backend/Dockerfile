@@ -25,4 +25,5 @@ ENV PORT=8000
 EXPOSE 8000
 
 # Start Uvicorn backend server
-CMD ["sh", "-c", "uvicorn backend.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
+RUN pip install --no-cache-dir gunicorn
+CMD ["sh", "-c", "gunicorn backend.main:app -w 4 -k uvicorn.workers.UvicornWorker --bind 0.0.0.0:${PORT:-8000}"]
