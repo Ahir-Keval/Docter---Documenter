@@ -1,4 +1,5 @@
 from typing import List
+import asyncio
 from backend.parser.models import ElementModel
 from backend.llm.base import LLMProvider
 
@@ -12,12 +13,16 @@ async def refine_classifications_with_llm(elements: List[ElementModel], provider
     if not low_conf_elements:
         return elements
         
+    MAX_LLM_ITEMS = 120
+    if len(low_conf_elements) > MAX_LLM_ITEMS:
+        low_conf_elements = low_conf_elements[:MAX_LLM_ITEMS]
+        
     # Prepare batch
     batch_items = []
     for el in low_conf_elements:
         item = {
             "id": el.id,
-            "text": el.text[:500], # Truncate if very long to save tokens
+            "text": el.text[:300], # Truncate if very long to save tokens
             "type": el.element_type,
             "current_guess": el.role,
             "is_bold": el.is_bold
@@ -25,16 +30,28 @@ async def refine_classifications_with_llm(elements: List[ElementModel], provider
         batch_items.append(item)
         
     # Call LLM in chunks to prevent timeouts on massive documents
-    chunk_size = 40
+    chunk_size = 30
     results = []
+    consecutive_failures = 0
     for i in range(0, len(batch_items), chunk_size):
+        if consecutive_failures >= 3:
+            # Circuit breaker active
+            break
+            
         chunk = batch_items[i:i+chunk_size]
-        try:
-            chunk_res = await provider.classify_batch(chunk)
-            if chunk_res:
-                results.extend(chunk_res)
-        except Exception:
-            pass # Continue with what we have
+        success = False
+        for attempt in range(3):
+            try:
+                chunk_res = await asyncio.wait_for(provider.classify_batch(chunk), timeout=15.0)
+                if chunk_res:
+                    results.extend(chunk_res)
+                success = True
+                consecutive_failures = 0
+                break
+            except Exception:
+                await asyncio.sleep(2 ** attempt)
+        if not success:
+            consecutive_failures += 1
     
     if not results:
         return elements # Fallback to rule-based on failure

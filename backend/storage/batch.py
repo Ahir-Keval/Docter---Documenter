@@ -15,6 +15,12 @@ try:
 except Exception:
     pass
 
+import re
+def validate_uuid(val: str) -> str:
+    if not re.match(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", val):
+        raise ValueError("Invalid ID format")
+    return val
+
 class BatchManager:
     @staticmethod
     def create_batch() -> str:
@@ -25,6 +31,7 @@ class BatchManager:
 
     @staticmethod
     def get_batch_dir(batch_id: str) -> str:
+        batch_id = validate_uuid(batch_id)
         return os.path.join(BATCH_BASE_DIR, batch_id)
 
     @staticmethod

@@ -8,9 +8,55 @@ import html
 import math
 import re
 
+import time
+from collections import OrderedDict
+
+class BoundedLRUCache:
+    def __init__(self, max_items=200, max_bytes=15*1024*1024, ttl_seconds=1800):
+        self.cache = OrderedDict()
+        self.max_items = max_items
+        self.max_bytes = max_bytes
+        self.ttl_seconds = ttl_seconds
+        self.current_bytes = 0
+        self.lock = threading.Lock()
+
+    def get(self, key):
+        with self.lock:
+            if key in self.cache:
+                value, timestamp, size = self.cache[key]
+                if time.time() - timestamp > self.ttl_seconds:
+                    self._evict(key)
+                    return None
+                self.cache.move_to_end(key)
+                return value
+            return None
+
+    def put(self, key, value):
+        with self.lock:
+            if key in self.cache:
+                self._evict(key)
+            
+            size = len(value.encode('utf-8'))
+            while self.cache and (len(self.cache) >= self.max_items or self.current_bytes + size > self.max_bytes):
+                self._evict(next(iter(self.cache)))
+            
+            self.cache[key] = (value, time.time(), size)
+            self.current_bytes += size
+
+    def _evict(self, key):
+        if key in self.cache:
+            _, _, size = self.cache.pop(key)
+            self.current_bytes -= size
+
+    def pop_prefix(self, prefix):
+        with self.lock:
+            keys_to_delete = [k for k in self.cache.keys() if k.startswith(prefix)]
+            for k in keys_to_delete:
+                self._evict(k)
+
 _soffice_lock = threading.Lock()
 BULLET_PREFIX_RE = re.compile(r'^\s*([•\-\*o\u2022\u2023\u25cf\u25cb\u25a0\u2013\u2014]|\(\d+\)|\d+[\.\)])\s*')
-_svg_cache: dict = {}
+_svg_cache = BoundedLRUCache()
 
 def generate_fallback_svg_page(session_dir: str, page: int = 1, prefix: str = "formatted_page") -> str:
     """
@@ -18,8 +64,9 @@ def generate_fallback_svg_page(session_dir: str, page: int = 1, prefix: str = "f
     proper bullet indents, dynamic colors, and zero artificial header/footer banners.
     """
     cache_key = f"{session_dir}:{prefix}:{page}"
-    if cache_key in _svg_cache:
-        return _svg_cache[cache_key]
+    cached_val = _svg_cache.get(cache_key)
+    if cached_val is not None:
+        return cached_val
 
     is_formatted = "formatted" in prefix
     target_filename = "formatted.docx" if is_formatted else "original.docx"
@@ -284,7 +331,7 @@ def generate_fallback_svg_page(session_dir: str, page: int = 1, prefix: str = "f
     </svg>'''
 
     res_b64 = base64.b64encode(svg.encode("utf-8")).decode("utf-8")
-    _svg_cache[cache_key] = res_b64
+    _svg_cache.put(cache_key, res_b64)
     return res_b64
 
 
@@ -311,9 +358,7 @@ def render_document_preview(doc_path: str, output_dir: str, prefix: str = "forma
     pdf_path = os.path.join(output_dir, temp_pdf_name)
 
     if force_rerender:
-        keys_to_del = [k for k in _svg_cache.keys() if k.startswith(f"{output_dir}:")]
-        for k in keys_to_del:
-            _svg_cache.pop(k, None)
+        _svg_cache.pop_prefix(f"{output_dir}:")
         for fname in os.listdir(output_dir):
             if (fname.startswith(f"{prefix}-") or fname == temp_pdf_name or fname.endswith(".pdf")) and not fname.startswith("original"):
                 try:
@@ -338,7 +383,11 @@ def render_document_preview(doc_path: str, output_dir: str, prefix: str = "forma
                 if has_pngs:
                     return True
 
-            with _soffice_lock:
+            lock_acquired = _soffice_lock.acquire(timeout=15.0)
+            if not lock_acquired:
+                print("[Preview Engine] LibreOffice rendering queue full, falling back to SVG.")
+                return True
+            try:
                 try:
                     subprocess.run([
                         soffice_bin,
@@ -347,7 +396,7 @@ def render_document_preview(doc_path: str, output_dir: str, prefix: str = "forma
                         "--convert-to", "pdf",
                         "--outdir", output_dir,
                         doc_path
-                    ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=90)
+                    ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=45)
                 except Exception as e:
                     print(f"LibreOffice conversion notice: {e}")
                     return True
@@ -356,6 +405,8 @@ def render_document_preview(doc_path: str, output_dir: str, prefix: str = "forma
                         shutil.rmtree(unique_profile_dir, ignore_errors=True)
                     except Exception:
                         pass
+            finally:
+                _soffice_lock.release()
         finally:
             if sys.platform != "win32":
                 import fcntl

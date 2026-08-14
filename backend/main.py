@@ -38,6 +38,13 @@ import os
 
 GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "300971481997-4oda866ud8avuj2a1n9buqe8l99c286t.apps.googleusercontent.com")
 
+MAX_FILE_SIZE_MB = int(os.getenv("MAX_FILE_SIZE_MB", "5"))
+MAX_BATCH_FILES = int(os.getenv("MAX_BATCH_FILES", "50"))
+MAX_ACTIVE_JOBS = int(os.getenv("MAX_ACTIVE_JOBS", "3"))
+
+import threading
+active_jobs_sem = threading.Semaphore(MAX_ACTIVE_JOBS)
+
 app = FastAPI(title="AI Document Formatter API", version="0.1.0")
 
 app.add_middleware(
@@ -275,8 +282,8 @@ def upload_document(
     file.file.seek(0, 2)
     file_size = file.file.tell()
     file.file.seek(0)
-    if file_size > 5 * 1024 * 1024:
-        raise HTTPException(status_code=413, detail="Dofa render upr free tier user karu hu to 5mb sudhi ma j upload krje Doc")
+    if file_size > MAX_FILE_SIZE_MB * 1024 * 1024:
+        raise HTTPException(status_code=413, detail=f"File exceeds maximum allowed size of {MAX_FILE_SIZE_MB}MB.")
         
     session_id = SessionManager.create_session()
     content = file.file.read()
@@ -699,6 +706,8 @@ def upload_batch_files(
     """Upload multiple .docx files for batch formatting."""
     if not files:
         raise HTTPException(status_code=400, detail="No files provided")
+    if len(files) > MAX_BATCH_FILES:
+        raise HTTPException(status_code=400, detail=f"Maximum {MAX_BATCH_FILES} files allowed per batch.")
 
     valid_files = []
     for f_obj in files:
@@ -708,8 +717,8 @@ def upload_batch_files(
             raise HTTPException(status_code=400, detail=f"File {filename} is not a .docx file")
             
         f_obj.file.seek(0, 2)
-        if f_obj.file.tell() > 5 * 1024 * 1024:
-            raise HTTPException(status_code=413, detail=f"File {filename} is too large (max 5MB).")
+        if f_obj.file.tell() > MAX_FILE_SIZE_MB * 1024 * 1024:
+            raise HTTPException(status_code=413, detail=f"File {filename} is too large (max {MAX_FILE_SIZE_MB}MB).")
         f_obj.file.seek(0)
             
         valid_files.append((filename, f_obj))
@@ -742,13 +751,19 @@ def _run_batch_job(
     from backend.storage.batch import BatchManager
 
     completed_count = 0
+    import gc
     for item in items:
+        if item.get("status") == "completed":
+            completed_count += 1
+            continue
+
         session_id = item["session_id"]
         session_dir = SessionManager.get_session_dir(session_id)
         doc_path = os.path.join(session_dir, "original.docx")
         out_path = os.path.join(session_dir, "formatted.docx")
 
         item["status"] = "processing"
+        metadata["last_updated"] = time.time()
         BatchManager.update_batch_metadata(batch_id, metadata)
 
         try:
@@ -776,8 +791,15 @@ def _run_batch_job(
         except Exception as e:
             item["status"] = "error"
             item["error"] = str(e)
+        finally:
+            try:
+                del document_model
+            except NameError:
+                pass
+            gc.collect()
 
         metadata["completed_count"] = completed_count
+        metadata["last_updated"] = time.time()
         BatchManager.update_batch_metadata(batch_id, metadata)
 
     metadata["status"] = "completed"
@@ -796,16 +818,28 @@ async def process_batch(batch_id: str, req: BatchProcessRequest, background_task
         raise HTTPException(status_code=404, detail="Batch session not found")
 
     # Guard against double-processing
-    if metadata.get("status") in ("processing", "completed"):
+    if metadata.get("status") == "processing":
+        last_updated = metadata.get("last_updated", 0)
+        if time.time() - last_updated > 600:
+            # Stale batch (e.g., worker restart), allow retry
+            pass
+        else:
+            return {
+                "status": metadata["status"],
+                "batch_id": batch_id,
+                "message": "Batch is already being processed.",
+            }
+    elif metadata.get("status") == "completed":
         return {
             "status": metadata["status"],
             "batch_id": batch_id,
-            "message": "Batch is already being processed or has completed.",
+            "message": "Batch has completed.",
         }
 
     items = metadata.get("items", [])
     metadata["status"] = "processing"
-    metadata["completed_count"] = 0
+    metadata["completed_count"] = sum(1 for i in items if i.get("status") == "completed")
+    metadata["last_updated"] = time.time()
     BatchManager.update_batch_metadata(batch_id, metadata)
 
     if req.font_family or req.body_font_size_pt or req.accent_color:
@@ -832,16 +866,24 @@ async def process_batch(batch_id: str, req: BatchProcessRequest, background_task
         ]
     }
 
-    background_tasks.add_task(
-        _run_batch_job,
-        batch_id=batch_id,
-        items=items,
-        metadata=metadata,
-        plan=plan,
-        template_name=template_name,
-        strict_mode=req.strict_mode,
-        custom_template=custom_template,
-    )
+    if not active_jobs_sem.acquire(blocking=False):
+        raise HTTPException(status_code=429, detail="Server is currently at capacity. Please try again later.")
+
+    def _task():
+        try:
+            _run_batch_job(
+                batch_id=batch_id,
+                items=items,
+                metadata=metadata,
+                plan=plan,
+                template_name=template_name,
+                strict_mode=req.strict_mode,
+                custom_template=custom_template,
+            )
+        finally:
+            active_jobs_sem.release()
+
+    background_tasks.add_task(_task)
 
     return {
         "status": "processing",

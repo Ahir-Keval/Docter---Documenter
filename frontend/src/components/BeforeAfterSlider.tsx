@@ -79,7 +79,7 @@ export const BeforeAfterSlider: React.FC = () => {
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
             <span style={{ fontSize: '0.75rem', fontWeight: 700, padding: '0.2rem 0.6rem', borderRadius: '4px', backgroundColor: '#D1FAE5', color: '#047857', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-              <CheckCircle2 size={13} /> Docter Formatted Result
+              <CheckCircle2 size={13} /> Demo: Formatted Result
             </span>
             <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Calibri • 11pt Body • 1.15 Line Spacing</span>
           </div>
@@ -117,7 +117,7 @@ export const BeforeAfterSlider: React.FC = () => {
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
             <span style={{ fontSize: '0.75rem', fontWeight: 700, padding: '0.2rem 0.6rem', borderRadius: '4px', backgroundColor: '#FEE2E2', color: '#DC2626', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-              <AlertTriangle size={13} /> Original Messy Draft
+              <AlertTriangle size={13} /> Demo: Original Draft
             </span>
             <span style={{ fontSize: '0.75rem', color: '#94A3B8' }}>Irregular Fonts • Bad Spacing • Misaligned</span>
           </div>

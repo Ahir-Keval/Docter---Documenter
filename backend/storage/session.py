@@ -13,6 +13,13 @@ if os.getenv("VERCEL") or not os.access(parent_dir, os.W_OK):
 else:
     BASE_DIR = os.path.join(parent_dir, "sessions")
 
+import re
+
+def validate_uuid(val: str) -> str:
+    if not re.match(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", val):
+        raise ValueError("Invalid ID format")
+    return val
+
 class SessionManager:
     @staticmethod
     def create_session() -> str:
@@ -23,12 +30,14 @@ class SessionManager:
         
     @staticmethod
     def get_session_dir(session_id: str) -> str:
+        session_id = validate_uuid(session_id)
         session_dir = os.path.join(BASE_DIR, session_id)
         os.makedirs(session_dir, exist_ok=True)
         return session_dir
 
     @staticmethod
     def ensure_session_file(session_id: str, filename: str) -> str:
+        filename = os.path.basename(filename)
         session_dir = SessionManager.get_session_dir(session_id)
         local_path = os.path.join(session_dir, filename)
         if not os.path.exists(local_path):
