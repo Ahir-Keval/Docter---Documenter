@@ -111,7 +111,21 @@ def save_document_record(
     status: str = "completed",
     user_id: Optional[int] = None,
 ):
-    """Inserts or updates a document record in SQLite."""
+    """Inserts or updates a document record in SQLite and Supabase while preserving original filename."""
+    if not filename or filename == "formatted.docx":
+        from backend.storage.session import SessionManager
+        session_dir = SessionManager.get_session_dir(session_id)
+        meta_path = os.path.join(session_dir, "meta.json")
+        if os.path.exists(meta_path):
+            try:
+                import json
+                with open(meta_path, "r") as f:
+                    meta_data = json.load(f)
+                    if meta_data.get("filename"):
+                        filename = meta_data["filename"]
+            except Exception:
+                pass
+
     created_at = datetime.utcnow().isoformat()
     supabase = get_supabase_client()
     if supabase:
@@ -137,7 +151,7 @@ def save_document_record(
     INSERT INTO documents (session_id, user_id, filename, file_size, template_name, total_changes, status, created_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(session_id) DO UPDATE SET
-        filename=excluded.filename,
+        filename=CASE WHEN excluded.filename = 'formatted.docx' OR excluded.filename IS NULL OR excluded.filename = '' THEN documents.filename ELSE excluded.filename END,
         file_size=excluded.file_size,
         template_name=excluded.template_name,
         total_changes=excluded.total_changes,

@@ -297,7 +297,7 @@ def upload_document(
         
     session_id = SessionManager.create_session()
     content = file.file.read()
-    doc_path = SessionManager.save_upload(session_id, content)
+    doc_path = SessionManager.save_upload(session_id, content, filename)
     save_document_record(
         session_id, filename, os.path.getsize(doc_path),
         status="uploaded", user_id=current_user["id"]
@@ -453,9 +453,17 @@ async def approve_plan(
     )
 
     changes = load_changes(session_dir)
+    # Preserve original uploaded filename so download uses it instead of "formatted.docx"
+    _meta_path = os.path.join(session_dir, "meta.json")
+    try:
+        import json as _json
+        with open(_meta_path, "r") as _mf:
+            _orig_filename = _json.load(_mf).get("filename") or "formatted.docx"
+    except Exception:
+        _orig_filename = "formatted.docx"
     save_document_record(
         session_id=session_id,
-        filename="formatted.docx",
+        filename=_orig_filename,
         file_size=os.path.getsize(out_path) if os.path.exists(out_path) else 0,
         template_name=template_name,
         total_changes=len(changes),
@@ -520,9 +528,17 @@ async def quick_format(
         render_document_preview(out_path, session_dir, prefix="formatted_page", force_rerender=True)
 
         changes = load_changes(session_dir)
+        # Preserve original uploaded filename so download uses it instead of "formatted.docx"
+        _meta_path = os.path.join(session_dir, "meta.json")
+        try:
+            import json as _json
+            with open(_meta_path, "r") as _mf:
+                _orig_filename = _json.load(_mf).get("filename") or "formatted.docx"
+        except Exception:
+            _orig_filename = "formatted.docx"
         save_document_record(
             session_id=session_id,
-            filename="formatted.docx",
+            filename=_orig_filename,
             file_size=os.path.getsize(out_path) if os.path.exists(out_path) else 0,
             template_name=template_name,
             total_changes=len(changes),
@@ -657,6 +673,43 @@ def get_preview(session_id: str, page: int, mode: str = "formatted", fast: bool 
         "format": "svg" if is_svg else "png"
     }
 
+def _get_document_download_name(session_id: str, ext: str = "docx") -> str:
+    """Returns a unique, user-friendly filename based on original uploaded name."""
+    orig_name = None
+    try:
+        session_dir = SessionManager.get_session_dir(session_id)
+        meta_path = os.path.join(session_dir, "meta.json")
+        if os.path.exists(meta_path):
+            import json
+            with open(meta_path, "r") as f:
+                data = json.load(f)
+                orig_name = data.get("filename")
+    except Exception:
+        pass
+
+    if not orig_name:
+        try:
+            from backend.database import get_db_connection
+            conn = get_db_connection()
+            cursor = conn.cursor()
+            cursor.execute("SELECT filename FROM documents WHERE session_id = ?", (session_id,))
+            row = cursor.fetchone()
+            conn.close()
+            if row and row["filename"] and row["filename"] != "formatted.docx":
+                orig_name = row["filename"]
+        except Exception:
+            pass
+
+    if not orig_name:
+        orig_name = f"Document_{session_id[:8]}"
+
+    base_name = os.path.splitext(os.path.basename(orig_name))[0]
+    base_name = base_name.rstrip("._ ") or f"Document_{session_id[:8]}"
+    if base_name.endswith("_formatted"):
+        return f"{base_name}.{ext}"
+    return f"{base_name}_formatted.{ext}"
+
+
 @app.get("/download/{session_id}")
 def download_document(session_id: str, current_user: dict = Depends(get_current_user)):
     """Stream the formatted .docx (or original if formatted not generated yet)"""
@@ -668,11 +721,13 @@ def download_document(session_id: str, current_user: dict = Depends(get_current_
 
     if not os.path.exists(formatted_path):
         raise HTTPException(status_code=404, detail="Formatted document not found")
-        
+
+    download_filename = _get_document_download_name(session_id, "docx")
     return FileResponse(
         path=formatted_path,
         media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        filename="formatted.docx"
+        filename=download_filename,
+        headers={"Content-Disposition": f'attachment; filename="{download_filename}"'}
     )
 
 @app.get("/download-pdf/{session_id}")
@@ -690,16 +745,20 @@ def download_pdf_document(session_id: str, current_user: dict = Depends(get_curr
     if not os.path.exists(pdf_path):
         success = convert_docx_to_pdf(formatted_path, pdf_path)
         if not success or not os.path.exists(pdf_path):
+            download_filename = _get_document_download_name(session_id, "docx")
             return FileResponse(
                 path=formatted_path,
                 media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                filename="formatted.docx"
+                filename=download_filename,
+                headers={"Content-Disposition": f'attachment; filename="{download_filename}"'}
             )
 
+    download_filename = _get_document_download_name(session_id, "pdf")
     return FileResponse(
         path=pdf_path,
         media_type="application/pdf",
-        filename="formatted.pdf"
+        filename=download_filename,
+        headers={"Content-Disposition": f'attachment; filename="{download_filename}"'}
     )
 
 @app.get("/report/{session_id}")
@@ -1085,6 +1144,13 @@ def create_sample_session(sample_type: str, current_user: dict = Depends(get_cur
         doc.add_paragraph("This study evaluates the effectiveness of transformer architectures in identifying structural elements within unstructured text.")
 
     doc.save(doc_path)
+    import json
+    meta_path = os.path.join(session_dir, "meta.json")
+    try:
+        with open(meta_path, "w") as f:
+            json.dump({"filename": filename, "size": os.path.getsize(doc_path)}, f)
+    except Exception:
+        pass
     save_document_record(session_id, filename, os.path.getsize(doc_path), "Native", 0, "uploaded", user_id=current_user["id"])
     return {"session_id": session_id, "filename": filename}
 

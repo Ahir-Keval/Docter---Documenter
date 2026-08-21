@@ -111,10 +111,12 @@ const HistoryPage: React.FC = () => {
       for (const sessionId of selectedDocIds) {
         const doc = documents.find(d => d.session_id === sessionId);
         if (!doc) continue;
-        const url = format === 'pdf' ? apiClient.getPdfDownloadUrl(sessionId) : apiClient.getDownloadUrl(sessionId);
-        const ext = format === 'pdf' ? 'pdf' : 'docx';
-        const baseName = doc.filename ? doc.filename.replace(/\.[^/.]+$/, '') : 'document';
-        await apiClient.downloadFile(url, `${baseName}.${ext}`);
+        const baseName = doc.filename ? doc.filename.replace(/\.[^/.]+$/, '').replace(/_formatted$/, '') : `document_${sessionId.slice(0, 8)}`;
+        if (format === 'pdf') {
+          await apiClient.downloadPdf(sessionId, `${baseName}_formatted.pdf`);
+        } else {
+          await apiClient.downloadDocument(sessionId, `${baseName}_formatted.docx`);
+        }
         await new Promise(r => setTimeout(r, 350));
       }
     } catch (err: any) {
@@ -408,7 +410,10 @@ const HistoryPage: React.FC = () => {
                       </button>
 
                       <button
-                        onClick={() => apiClient.downloadFile(apiClient.getDownloadUrl(doc.session_id), doc.filename || 'document.docx').catch((err) => alert('Download failed: ' + err.message))}
+                        onClick={() => {
+                          const baseName = doc.filename ? doc.filename.replace(/\.[^/.]+$/, '').replace(/_formatted$/, '') : `document_${doc.session_id.slice(0, 8)}`;
+                          apiClient.downloadDocument(doc.session_id, `${baseName}_formatted.docx`).catch((err) => alert('Download failed: ' + err.message));
+                        }}
                         className="btn btn-secondary"
                         style={{ padding: '0.4rem 0.75rem', fontSize: '0.85rem', gap: '0.3rem', cursor: 'pointer' }}
                       >
@@ -416,7 +421,10 @@ const HistoryPage: React.FC = () => {
                       </button>
 
                       <button
-                        onClick={() => apiClient.downloadFile(apiClient.getPdfDownloadUrl(doc.session_id), `${doc.filename?.replace(/\.[^/.]+$/, '') || 'document'}.pdf`).catch((err) => alert('Download failed: ' + err.message))}
+                        onClick={() => {
+                          const baseName = doc.filename ? doc.filename.replace(/\.[^/.]+$/, '').replace(/_formatted$/, '') : `document_${doc.session_id.slice(0, 8)}`;
+                          apiClient.downloadPdf(doc.session_id, `${baseName}_formatted.pdf`).catch((err) => alert('Download failed: ' + err.message));
+                        }}
                         className="btn btn-secondary"
                         style={{ padding: '0.4rem 0.75rem', fontSize: '0.85rem', gap: '0.3rem', cursor: 'pointer' }}
                       >

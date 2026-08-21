@@ -236,7 +236,8 @@ const PreviewPage: React.FC = () => {
 
   const handleDownload = async () => {
     try {
-      await apiClient.downloadDocument(sessionId, `${filename || 'formatted'}.docx`);
+      const baseName = filename ? filename.replace(/\.[^/.]+$/, '').replace(/_formatted$/, '') : `document_${sessionId.slice(0, 8)}`;
+      await apiClient.downloadDocument(sessionId, `${baseName}_formatted.docx`);
     } catch (err: any) {
       alert('Failed to download document: ' + err.message);
     }
@@ -244,7 +245,8 @@ const PreviewPage: React.FC = () => {
 
   const handleDownloadPdf = async () => {
     try {
-      await apiClient.downloadPdf(sessionId, `${filename || 'formatted'}.pdf`);
+      const baseName = filename ? filename.replace(/\.[^/.]+$/, '').replace(/_formatted$/, '') : `document_${sessionId.slice(0, 8)}`;
+      await apiClient.downloadPdf(sessionId, `${baseName}_formatted.pdf`);
     } catch (err: any) {
       alert('Failed to download PDF: ' + err.message);
     }

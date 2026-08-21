@@ -280,28 +280,58 @@ export const apiClient = {
     document.body.removeChild(link);
   },
 
-  async downloadDocument(sessionId: string, filename = 'formatted.docx'): Promise<void> {
+  async downloadDocument(sessionId: string, filename?: string): Promise<void> {
     const res = await apiFetch(`${API_BASE}/download/${sessionId}`);
     if (!res.ok) throw new Error('Download failed');
+
+    let downloadName = filename;
+    if (!downloadName) {
+      const disposition = res.headers.get('content-disposition');
+      if (disposition && disposition.includes('filename=')) {
+        const matches = disposition.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/);
+        if (matches && matches[1]) {
+          downloadName = matches[1].replace(/['"]/g, '').trim();
+        }
+      }
+    }
+    if (!downloadName) {
+      downloadName = `document_${sessionId.slice(0, 8)}_formatted.docx`;
+    }
+
     const blob = await res.blob();
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = filename;
+    a.download = downloadName;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
   },
 
-  async downloadPdf(sessionId: string, filename = 'formatted.pdf'): Promise<void> {
+  async downloadPdf(sessionId: string, filename?: string): Promise<void> {
     const res = await apiFetch(`${API_BASE}/download-pdf/${sessionId}`);
     if (!res.ok) throw new Error('PDF download failed');
+
+    let downloadName = filename;
+    if (!downloadName) {
+      const disposition = res.headers.get('content-disposition');
+      if (disposition && disposition.includes('filename=')) {
+        const matches = disposition.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/);
+        if (matches && matches[1]) {
+          downloadName = matches[1].replace(/['"]/g, '').trim();
+        }
+      }
+    }
+    if (!downloadName) {
+      downloadName = `document_${sessionId.slice(0, 8)}_formatted.pdf`;
+    }
+
     const blob = await res.blob();
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = filename;
+    a.download = downloadName;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);

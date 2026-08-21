@@ -45,12 +45,21 @@ class SessionManager:
         return local_path
         
     @staticmethod
-    def save_upload(session_id: str, content: bytes) -> str:
+    def save_upload(session_id: str, content: bytes, original_filename: str = "") -> str:
         session_dir = SessionManager.get_session_dir(session_id)
         file_path = os.path.join(session_dir, "original.docx")
         
         with open(file_path, 'wb') as out_file:
             out_file.write(content)
+
+        if original_filename:
+            import json
+            meta_path = os.path.join(session_dir, "meta.json")
+            try:
+                with open(meta_path, "w") as f:
+                    json.dump({"filename": original_filename, "size": len(content)}, f)
+            except Exception:
+                pass
             
         # Sync to cloud storage if enabled
         CloudStorageManager.upload_file(file_path, f"{session_id}/original.docx")
