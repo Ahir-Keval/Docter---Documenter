@@ -32,6 +32,9 @@ interface AppState {
   strictMode: boolean;
   useNativeStyle: boolean;
 
+  // Theme
+  darkMode: boolean;
+
   // Actions
   setCurrentUser: (user: CurrentUser | null) => void;
   logoutUser: () => void;
@@ -42,6 +45,7 @@ interface AppState {
   setReport: (report: SummaryReport) => void;
   setSettings: (provider: string, apiKey: string) => void;
   setStrictMode: (strict: boolean) => void;
+  toggleDarkMode: () => void;
   resetSession: () => void;
 }
 
@@ -60,6 +64,7 @@ export const useAppStore = create<AppState>()(
       report: null,
       strictMode: false,
       useNativeStyle: true,
+      darkMode: false,
 
       setCurrentUser: (user) => set({ currentUser: user }),
 
@@ -105,6 +110,14 @@ export const useAppStore = create<AppState>()(
         return { strictMode: strict };
       }),
 
+      toggleDarkMode: () => set((state) => {
+        const next = !state.darkMode;
+        if (typeof document !== 'undefined') {
+          document.documentElement.setAttribute('data-theme', next ? 'dark' : 'light');
+        }
+        return { darkMode: next };
+      }),
+
       resetSession: () => set({
         sessionId: null,
         filename: null,
@@ -123,6 +136,7 @@ export const useAppStore = create<AppState>()(
         apiKey: state.apiKey,
         selectedTemplate: state.selectedTemplate,
         strictMode: state.strictMode,
+        darkMode: state.darkMode,
       }),
     }
   )

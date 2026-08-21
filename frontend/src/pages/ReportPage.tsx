@@ -62,7 +62,7 @@ const ReportPage: React.FC = () => {
 
   const handleDownload = async () => {
     try {
-      await apiClient.downloadFile(apiClient.getDownloadUrl(sessionId!), `${filename || 'formatted'}.docx`);
+      await apiClient.downloadDocument(sessionId!, `${filename || 'formatted'}.docx`);
     } catch (err: any) {
       alert('Failed to download document: ' + err.message);
     }
@@ -70,7 +70,7 @@ const ReportPage: React.FC = () => {
 
   const handleDownloadPdf = async () => {
     try {
-      await apiClient.downloadFile(apiClient.getPdfDownloadUrl(sessionId!), `${filename || 'formatted'}.pdf`);
+      await apiClient.downloadPdf(sessionId!, `${filename || 'formatted'}.pdf`);
     } catch (err: any) {
       alert('Failed to download PDF: ' + err.message);
     }

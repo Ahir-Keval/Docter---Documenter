@@ -429,3 +429,66 @@ body {
     font-size: 0.88rem;
   }
 }
+
+/* ── Dark Mode Theme ── */
+[data-theme="dark"] {
+  --bg-main: #0B0F19;
+  --bg-card: #151C2C;
+  --bg-panel: #1A2236;
+  --primary: #E2E8F0;
+  --primary-hover: #F8FAFC;
+  --primary-light: #1E293B;
+  --accent: #60A5FA;
+  --text-main: #E2E8F0;
+  --text-muted: #94A3B8;
+  --border: #2A364F;
+  
+  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.5);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.6), 0 2px 4px -1px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.7), 0 4px 6px -2px rgba(0, 0, 0, 0.5);
+}
+
+[data-theme="dark"] body {
+  background-color: var(--bg-main);
+  color: var(--text-main);
+}
+
+[data-theme="dark"] header {
+  background-color: #111726 !important;
+  border-bottom-color: var(--border) !important;
+}
+
+[data-theme="dark"] .btn-secondary {
+  background-color: #1A2236;
+  color: var(--text-main);
+  border-color: var(--border);
+}
+
+[data-theme="dark"] .btn-secondary:hover {
+  background-color: #242F4A;
+  border-color: #3B4B6E;
+}
+
+[data-theme="dark"] .card {
+  background-color: var(--bg-card);
+  border-color: var(--border);
+}
+
+[data-theme="dark"] .input {
+  background-color: #1A2236;
+  color: var(--text-main);
+  border-color: var(--border);
+}
+
+[data-theme="dark"] .mobile-drawer-item {
+  color: var(--text-main);
+}
+
+[data-theme="dark"] .mobile-drawer-item:hover {
+  background-color: var(--bg-panel);
+}
+
+[data-theme="dark"] footer {
+  background-color: #111726 !important;
+  border-top-color: var(--border) !important;
+}

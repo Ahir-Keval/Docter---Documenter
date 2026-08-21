@@ -27,10 +27,23 @@ def convert_docx_to_pdf(docx_path: str, pdf_path: str) -> bool:
         os.makedirs(unique_profile_dir, exist_ok=True)
         lock_file_path = os.path.join(tempfile.gettempdir(), "soffice_global_execution.lock")
         
+        import time
         with open(lock_file_path, "w") as lock_file:
             if sys.platform != "win32":
                 import fcntl
-                fcntl.flock(lock_file, fcntl.LOCK_EX)
+                deadline = time.time() + 60
+                acquired = False
+                while True:
+                    try:
+                        fcntl.flock(lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                        acquired = True
+                        break
+                    except (BlockingIOError, OSError):
+                        if time.time() > deadline:
+                            print("[PDF Exporter] LibreOffice lock timeout; falling back to Python PDF generator.")
+                            return _convert_docx_to_pdf_reportlab(docx_path, pdf_path)
+                        time.sleep(0.5)
+
             try:
                 if os.path.exists(pdf_path):
                     return True
@@ -56,9 +69,11 @@ def convert_docx_to_pdf(docx_path: str, pdf_path: str) -> bool:
                     shutil.rmtree(unique_profile_dir, ignore_errors=True)
                 except Exception:
                     pass
-            if sys.platform != "win32":
-                import fcntl
-                fcntl.flock(lock_file, fcntl.LOCK_UN)
+                if sys.platform != "win32":
+                    try:
+                        fcntl.flock(lock_file, fcntl.LOCK_UN)
+                    except Exception:
+                        pass
 
     return _convert_docx_to_pdf_reportlab(docx_path, pdf_path)
 

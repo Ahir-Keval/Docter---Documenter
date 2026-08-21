@@ -51,7 +51,7 @@ class BatchManager:
             item = {
                 "index": idx,
                 "session_id": session_id,
-                "filename": file.filename,
+                "filename": filename,
                 "size": os.path.getsize(doc_path),
                 "status": "ready",
                 "changes_count": 0,

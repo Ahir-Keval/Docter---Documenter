@@ -56,7 +56,7 @@ class BoundedLRUCache:
 
 _soffice_lock = threading.Lock()
 BULLET_PREFIX_RE = re.compile(r'^\s*([•\-\*o\u2022\u2023\u25cf\u25cb\u25a0\u2013\u2014]|\(\d+\)|\d+[\.\)])\s*')
-_svg_cache = BoundedLRUCache()
+_svg_cache = BoundedLRUCache(max_items=50, max_bytes=5*1024*1024, ttl_seconds=900)
 
 def generate_fallback_svg_page(session_dir: str, page: int = 1, prefix: str = "formatted_page") -> str:
     """

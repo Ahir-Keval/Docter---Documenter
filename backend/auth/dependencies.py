@@ -43,8 +43,24 @@ def get_current_user(
     except (ValueError, TypeError):
         user_id = sub
 
-    user = get_user_by_id(user_id)
-    if user is None or not user.get("is_active", True):
+    user = None
+    db_error = False
+    try:
+        user = get_user_by_id(user_id)
+    except Exception:
+        db_error = True
+
+    if user is not None:
+        if not user.get("is_active", True):
+            raise credentials_exc
+        return {
+            "id": user["id"],
+            "email": user["email"],
+            "full_name": user.get("full_name"),
+            "avatar_url": user.get("avatar_url"),
+        }
+
+    if db_error:
         # Fallback payload user if database lookup is transiently unavailable
         return {
             "id": user_id,
@@ -53,9 +69,4 @@ def get_current_user(
             "avatar_url": payload.get("avatar_url", ""),
         }
 
-    return {
-        "id": user["id"],
-        "email": user["email"],
-        "full_name": user.get("full_name"),
-        "avatar_url": user.get("avatar_url"),
-    }
+    raise credentials_exc

@@ -137,7 +137,6 @@ def generate_answer(question: str, context_chunks: list, history: list = [], api
     
     groq_models = [
         "llama-3.1-8b-instant",
-        "llama-3.3-70b-versatile",
         "llama3-8b-8192",
         "gemma2-9b-it",
     ]

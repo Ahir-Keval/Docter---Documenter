@@ -280,6 +280,40 @@ export const apiClient = {
     document.body.removeChild(link);
   },
 
+  async downloadDocument(sessionId: string, filename = 'formatted.docx'): Promise<void> {
+    const res = await apiFetch(`${API_BASE}/download/${sessionId}`);
+    if (!res.ok) throw new Error('Download failed');
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  },
+
+  async downloadPdf(sessionId: string, filename = 'formatted.pdf'): Promise<void> {
+    const res = await apiFetch(`${API_BASE}/download-pdf/${sessionId}`);
+    if (!res.ok) throw new Error('PDF download failed');
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  },
+
+  async quickFormat(sessionId: string, templateName = 'Native'): Promise<{status: string, session_id: string, file_ready: boolean}> {
+    const params = new URLSearchParams({ template_name: templateName });
+    const res = await apiFetch(`${API_BASE}/quick-format/${sessionId}?${params}`, { method: 'POST' });
+    return parseJsonResponse(res);
+  },
+
   async uploadBatchFiles(files: File[]): Promise<{
     status: string;
     batch_id: string;

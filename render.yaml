@@ -6,6 +6,8 @@ services:
     plan: free
     autoDeploy: true
     envVars:
+      - key: RENDER
+        value: "true"
       - key: SUPABASE_URL
         sync: false
       - key: SUPABASE_KEY

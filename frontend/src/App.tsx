@@ -18,12 +18,12 @@ import ProtectedRoute from './components/ProtectedRoute';
 import { DocTerLogo } from './components/DocTerLogo';
 import { Footer } from './components/Footer';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { Settings as SettingsIcon, History, Info, Files, LogOut, User, Menu, X } from 'lucide-react';
+import { Settings as SettingsIcon, History, Info, Files, LogOut, User, Menu, X, Sun, Moon } from 'lucide-react';
 import { useAppStore } from './store/session';
 import { apiClient } from './api/client';
 
 function Header() {
-  const { currentUser, logoutUser } = useAppStore();
+  const { currentUser, logoutUser, darkMode, toggleDarkMode } = useAppStore();
   const navigate = useNavigate();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
@@ -111,54 +111,65 @@ function Header() {
           )}
         </div>
 
-        {/* Right Side Action Controls */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <div className="desktop-user-actions" style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            {currentUser ? (
-              <>
-                <Link 
-                  to="/profile" 
-                  className="user-avatar-link"
-                  style={{ 
-                    display: 'flex', alignItems: 'center', gap: '0.5rem',
-                    textDecoration: 'none', color: 'var(--text-main)',
-                    fontSize: '0.92rem', fontWeight: 600,
-                    marginRight: '0.25rem'
-                  }}
-                  title="My Profile"
-                >
-                  {currentUser.avatar_url ? (
-                    <img 
-                      src={currentUser.avatar_url} 
-                      alt="Avatar" 
-                      style={{ width: 32, height: 32, borderRadius: '50%', objectFit: 'cover' }} 
-                    />
-                  ) : (
-                    <div style={{
-                      width: 32, height: 32, borderRadius: '50%',
-                      background: 'linear-gradient(135deg, #0EA5E9, #7C3AED)',
-                      color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      fontSize: '0.85rem', fontWeight: 700
-                    }}>
-                      {(currentUser.full_name || currentUser.email).charAt(0).toUpperCase()}
-                    </div>
-                  )}
-                  <span className="header-user-name">{currentUser.full_name || currentUser.email.split('@')[0]}</span>
-                </Link>
-                <Link to="/settings" className="btn btn-secondary desktop-only-btn" style={{ padding: '0.55rem', borderRadius: '50%' }} title="Settings">
-                  <SettingsIcon size={18} />
-                </Link>
-                <button onClick={handleLogout} className="btn btn-secondary desktop-only-btn" style={{ padding: '0.55rem', borderRadius: '50%', color: 'var(--error)' }} title="Logout">
-                  <LogOut size={18} />
-                </button>
-              </>
-            ) : (
-              <div className="desktop-only-auth" style={{ display: 'flex', gap: '0.5rem' }}>
-                <Link to="/login" className="btn btn-secondary" style={{ padding: '0.5rem 1rem', fontSize: '0.9rem' }}>Log in</Link>
-                <Link to="/register" className="btn btn-primary" style={{ padding: '0.5rem 1rem', fontSize: '0.9rem' }}>Sign up</Link>
-              </div>
-            )}
-          </div>
+          {/* Right Side Action Controls */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+            {/* Dark Mode Toggle */}
+            <button
+              onClick={toggleDarkMode}
+              className="btn btn-secondary"
+              style={{ padding: '0.55rem', borderRadius: '50%', cursor: 'pointer' }}
+              title={darkMode ? "Switch to Light Mode" : "Switch to Dark Mode"}
+              aria-label="Toggle dark mode"
+            >
+              {darkMode ? <Sun size={18} color="#F59E0B" /> : <Moon size={18} color="var(--primary)" />}
+            </button>
+
+            <div className="desktop-user-actions" style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+              {currentUser ? (
+                <>
+                  <Link 
+                    to="/profile" 
+                    className="user-avatar-link"
+                    style={{ 
+                      display: 'flex', alignItems: 'center', gap: '0.5rem',
+                      textDecoration: 'none', color: 'var(--text-main)',
+                      fontSize: '0.92rem', fontWeight: 600,
+                      marginRight: '0.25rem'
+                    }}
+                    title="My Profile"
+                  >
+                    {currentUser.avatar_url ? (
+                      <img 
+                        src={currentUser.avatar_url} 
+                        alt="Avatar" 
+                        style={{ width: 32, height: 32, borderRadius: '50%', objectFit: 'cover' }} 
+                      />
+                    ) : (
+                      <div style={{
+                        width: 32, height: 32, borderRadius: '50%',
+                        background: 'linear-gradient(135deg, #0EA5E9, #7C3AED)',
+                        color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        fontSize: '0.85rem', fontWeight: 700
+                      }}>
+                        {(currentUser.full_name || currentUser.email).charAt(0).toUpperCase()}
+                      </div>
+                    )}
+                    <span className="header-user-name">{currentUser.full_name || currentUser.email.split('@')[0]}</span>
+                  </Link>
+                  <Link to="/settings" className="btn btn-secondary desktop-only-btn" style={{ padding: '0.55rem', borderRadius: '50%' }} title="Settings">
+                    <SettingsIcon size={18} />
+                  </Link>
+                  <button onClick={handleLogout} className="btn btn-secondary desktop-only-btn" style={{ padding: '0.55rem', borderRadius: '50%', color: 'var(--error)' }} title="Logout">
+                    <LogOut size={18} />
+                  </button>
+                </>
+              ) : (
+                <div className="desktop-only-auth" style={{ display: 'flex', gap: '0.5rem' }}>
+                  <Link to="/login" className="btn btn-secondary" style={{ padding: '0.5rem 1rem', fontSize: '0.9rem' }}>Log in</Link>
+                  <Link to="/register" className="btn btn-primary" style={{ padding: '0.5rem 1rem', fontSize: '0.9rem' }}>Sign up</Link>
+                </div>
+              )}
+            </div>
 
           {/* Hamburger Menu Toggle for Mobile */}
           <button 
@@ -241,6 +252,14 @@ function Header() {
                       </Link>
                     </>
                   )}
+                  <button
+                    onClick={() => { toggleDarkMode(); }}
+                    className="mobile-drawer-item"
+                    style={{ background: 'none', border: 'none', width: '100%', cursor: 'pointer', textAlign: 'left' }}
+                  >
+                    {darkMode ? <Sun size={18} color="#F59E0B" /> : <Moon size={18} color="var(--primary)" />}
+                    <span>{darkMode ? 'Switch to Light Theme' : 'Switch to Dark Theme'}</span>
+                  </button>
                 </nav>
               </div>
 

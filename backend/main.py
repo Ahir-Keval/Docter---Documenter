@@ -45,7 +45,15 @@ MAX_ACTIVE_JOBS = int(os.getenv("MAX_ACTIVE_JOBS", "3"))
 import threading
 active_jobs_sem = threading.Semaphore(MAX_ACTIVE_JOBS)
 
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
+from slowapi.util import get_remote_address
+from starlette.requests import Request as StarletteRequest
+
+limiter = Limiter(key_func=get_remote_address)
 app = FastAPI(title="AI Document Formatter API", version="0.1.0")
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
 app.add_middleware(
     CORSMiddleware,
@@ -85,7 +93,8 @@ class ProfileUpdateRequest(BaseModel):
 # ── Auth Endpoints ──────────────────────────────────────────────────────────
 
 @app.post("/auth/register", status_code=201)
-def register(req: RegisterRequest):
+@limiter.limit("5/minute")
+def register(request: StarletteRequest, req: RegisterRequest):
     """Create a new user account."""
     if len(req.password) < 8:
         raise HTTPException(status_code=400, detail="Password must be at least 8 characters.")
@@ -97,7 +106,8 @@ def register(req: RegisterRequest):
 
 
 @app.post("/auth/login")
-def login(req: LoginRequest, response: Response):
+@limiter.limit("10/minute")
+def login(request: StarletteRequest, req: LoginRequest, response: Response):
     """Authenticate and set an HttpOnly JWT cookie."""
     user = get_user_by_email(req.email)
     if not user:
@@ -396,7 +406,7 @@ async def cron_cleanup():
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.post("/approve/{session_id}")
-def approve_plan(
+async def approve_plan(
     session_id: str,
     plan: Dict[str, Any],
     template_name: str = "Business Report",
@@ -421,7 +431,7 @@ def approve_plan(
             d_model = extract_document(doc_path)
             d_model.elements = classify_elements(d_model.elements)
             return d_model
-        document_model = _parse()
+        document_model = await run_in_threadpool(_parse)
 
     # Also check if strict_mode is embedded in the plan items
     plan_items = plan.get("items", [])
@@ -431,7 +441,8 @@ def approve_plan(
     )
     effective_strict = strict_mode or has_strict_item
 
-    run_formatting_pipeline(
+    await run_in_threadpool(
+        run_formatting_pipeline,
         input_path=doc_path,
         output_path=out_path,
         document_model=document_model,
@@ -453,8 +464,73 @@ def approve_plan(
     )
 
     from backend.preview.render import render_document_preview
-    render_document_preview(out_path, session_dir, prefix="formatted_page", force_rerender=True)
+    await run_in_threadpool(
+        render_document_preview, out_path, session_dir, prefix="formatted_page", force_rerender=True
+    )
 
+    return {"status": "success", "session_id": session_id, "file_ready": True}
+
+
+@app.post("/quick-format/{session_id}")
+async def quick_format(
+    session_id: str,
+    template_name: str = "Native",
+    current_user: dict = Depends(get_current_user),
+):
+    """
+    One-click format: skips LLM analysis entirely.
+    Uses rule-based classification + formatting pipeline.
+    Completes in ~2-5 seconds vs 15-30 seconds with LLM.
+    """
+    session_dir = SessionManager.get_session_dir(session_id)
+    doc_path = os.path.join(session_dir, "original.docx")
+    out_path = os.path.join(session_dir, "formatted.docx")
+
+    if not os.path.exists(doc_path):
+        raise HTTPException(status_code=404, detail="Session or document not found")
+
+    def _quick_process():
+        import docx as _docx
+        d = _docx.Document(doc_path)
+        split_merged_paragraphs(d)
+        d.save(doc_path)
+        document_model = extract_document(doc_path)
+        document_model.elements = classify_elements(document_model.elements)
+
+        with open(os.path.join(session_dir, "document_model.json"), "w") as f:
+            f.write(document_model.model_dump_json())
+
+        plan = {
+            "items": [
+                {"id": "apply_template", "enabled": True},
+                {"id": "fix_headings", "enabled": True},
+                {"id": "fix_lists", "enabled": True},
+                {"id": "strict_cleanup", "enabled": True},
+            ]
+        }
+        run_formatting_pipeline(
+            input_path=doc_path,
+            output_path=out_path,
+            document_model=document_model,
+            plan=plan,
+            template_name=template_name,
+            strict_mode=True,
+            session_dir=session_dir,
+        )
+        render_document_preview(out_path, session_dir, prefix="formatted_page", force_rerender=True)
+
+        changes = load_changes(session_dir)
+        save_document_record(
+            session_id=session_id,
+            filename="formatted.docx",
+            file_size=os.path.getsize(out_path) if os.path.exists(out_path) else 0,
+            template_name=template_name,
+            total_changes=len(changes),
+            status="completed",
+            user_id=current_user["id"],
+        )
+
+    await run_in_threadpool(_quick_process)
     return {"status": "success", "session_id": session_id, "file_ready": True}
 
 
@@ -1181,7 +1257,8 @@ def rewrite_whole_document_endpoint(session_id: str, req: DocumentRewriteRequest
     }
     system_prompt = prompts.get(req.mode, prompts["executive"])
 
-    rewritten_count = 0
+    # Collect all rewritable paragraphs in one pass
+    body_paragraphs = []
     for p in doc.paragraphs:
         text = p.text.strip()
         style_name = getattr(p.style, "name", None) if p.style else None
@@ -1189,19 +1266,43 @@ def rewrite_whole_document_endpoint(session_id: str, req: DocumentRewriteRequest
             continue
         if len(text.split()) < 3:
             continue
+        body_paragraphs.append(p)
 
+    if not body_paragraphs:
+        return {"status": "success", "rewritten_count": 0, "message": "No paragraphs to rewrite"}
+
+    # Batch into chunks of 20 paragraphs to stay within token limits and single API calls
+    BATCH_SIZE = 20
+    rewritten_count = 0
+    import re as _re
+
+    for batch_start in range(0, len(body_paragraphs), BATCH_SIZE):
+        batch = body_paragraphs[batch_start:batch_start + BATCH_SIZE]
+        numbered_input = "\n".join(f"{i+1}. {p.text.strip()}" for i, p in enumerate(batch))
+        batch_prompt = (
+            f"{system_prompt}\n\n"
+            f"Rewrite each of the following paragraphs. "
+            f"Return them in the EXACT same numbered format (1., 2., etc.) with ONLY the rewritten text:\n\n"
+            f"{numbered_input}"
+        )
         try:
-            chat_completion = client.chat.completions.create(
-                messages=[{"role": "user", "content": f"{system_prompt}\n\nText: {text}"}],
+            response = client.chat.completions.create(
+                messages=[{"role": "user", "content": batch_prompt}],
                 model="llama-3.1-8b-instant",
                 temperature=0.3,
-                max_tokens=500,
+                max_tokens=2000,
             )
-            new_text = chat_completion.choices[0].message.content.strip()
-            if new_text:
-                p.text = new_text
-                rewritten_count += 1
-        except Exception:
+            raw = response.choices[0].message.content.strip()
+            parsed = {}
+            for match in _re.finditer(r'^(\d+)\.\s+(.+?)(?=^\d+\.|\Z)', raw, _re.MULTILINE | _re.DOTALL):
+                idx = int(match.group(1)) - 1
+                parsed[idx] = match.group(2).strip()
+            for i, p in enumerate(batch):
+                if i in parsed and parsed[i]:
+                    p.text = parsed[i]
+                    rewritten_count += 1
+        except Exception as batch_err:
+            print(f"[Rewrite Document] Batch rewrite error: {batch_err}")
             continue
 
     formatted_path = os.path.join(session_dir, "formatted.docx")

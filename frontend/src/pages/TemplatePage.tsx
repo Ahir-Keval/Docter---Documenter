@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useNavigate, Navigate } from 'react-router-dom';
 import { useAppStore } from '../store/session';
-import { CheckCircle2, Code, FileText, Sparkles, Briefcase, GraduationCap, BookOpen, Zap } from 'lucide-react';
+import { apiClient } from '../api/client';
+import { CheckCircle2, Code, FileText, Sparkles, Briefcase, GraduationCap, BookOpen, Zap, RefreshCw } from 'lucide-react';
 import { motion } from 'framer-motion';
 
 const templates = [
@@ -100,11 +101,25 @@ const TemplatePage: React.FC = () => {
   const sessionId = useAppStore(state => state.sessionId);
   const selectedTemplate = useAppStore(state => state.selectedTemplate);
   const setTemplate = useAppStore(state => state.setTemplate);
+  const [isQuickFormatting, setIsQuickFormatting] = useState(false);
 
   if (!sessionId) return <Navigate to="/" replace />;
 
   const handleNext = () => {
     navigate('/plan');
+  };
+
+  const handleQuickFormat = async () => {
+    if (!sessionId) return;
+    setIsQuickFormatting(true);
+    try {
+      await apiClient.quickFormat(sessionId, selectedTemplate);
+      navigate('/preview');
+    } catch (err: any) {
+      alert('Quick format failed: ' + err.message);
+    } finally {
+      setIsQuickFormatting(false);
+    }
   };
 
   return (
@@ -244,8 +259,18 @@ const TemplatePage: React.FC = () => {
           </motion.div>
         )}
 
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '1rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '1rem', flexWrap: 'wrap' }}>
           <button className="btn btn-secondary" onClick={() => navigate(-1)}>Back</button>
+          <button
+            className="btn btn-secondary"
+            onClick={handleQuickFormat}
+            disabled={isQuickFormatting}
+            title="Format instantly using rule-based analysis — no AI/LLM, ~2-5 seconds"
+            style={{ gap: '0.5rem', color: '#059669', borderColor: '#059669' }}
+          >
+            {isQuickFormatting ? <RefreshCw size={16} className="spin" /> : <Zap size={16} />}
+            {isQuickFormatting ? 'Formatting...' : '⚡ Quick Format (No AI)'}
+          </button>
           <button className="btn btn-primary" onClick={handleNext}>Next: Review & Approve</button>
         </div>
       </div>

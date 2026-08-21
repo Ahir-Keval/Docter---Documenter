@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { useNavigate, Navigate } from 'react-router-dom';
 import { useAppStore } from '../store/session';
 import { apiClient } from '../api/client';
@@ -19,9 +19,23 @@ const STANDARD_DOC_COLORS = [
 
 const PreviewPage: React.FC = () => {
   const navigate = useNavigate();
-  const { sessionId, filename } = useAppStore();
+  const { sessionId, filename, documentModel } = useAppStore();
   const [page, setPage] = useState(1);
   const [viewMode, setViewMode] = useState<ViewMode>('split');
+
+  const docStats = useMemo(() => {
+    if (!documentModel?.elements) return null;
+    const elements = documentModel.elements;
+    const wordCount = elements
+      .filter((el: any) => el.role === 'body' || el.role === 'heading' || el.role === 'title' || el.role === 'list_item')
+      .reduce((acc: number, el: any) => acc + (el.text || '').split(/\s+/).filter(Boolean).length, 0);
+    const headings = elements.filter((el: any) => el.role === 'heading' || el.role === 'title').length;
+    const tables = elements.filter((el: any) => el.role === 'table').length;
+    const lists = elements.filter((el: any) => el.role === 'list_item').length;
+    const paragraphs = elements.filter((el: any) => el.role === 'body').length;
+    const readingMinutes = Math.max(1, Math.round(wordCount / 200));
+    return { wordCount, headings, tables, lists, paragraphs, readingMinutes };
+  }, [documentModel]);
   
   const [formattedSrc, setFormattedSrc] = useState<string | null>(null);
   const [originalSrc, setOriginalSrc] = useState<string | null>(null);
@@ -222,7 +236,7 @@ const PreviewPage: React.FC = () => {
 
   const handleDownload = async () => {
     try {
-      await apiClient.downloadFile(apiClient.getDownloadUrl(sessionId), `${filename || 'formatted'}.docx`);
+      await apiClient.downloadDocument(sessionId, `${filename || 'formatted'}.docx`);
     } catch (err: any) {
       alert('Failed to download document: ' + err.message);
     }
@@ -230,7 +244,7 @@ const PreviewPage: React.FC = () => {
 
   const handleDownloadPdf = async () => {
     try {
-      await apiClient.downloadFile(apiClient.getPdfDownloadUrl(sessionId), `${filename || 'formatted'}.pdf`);
+      await apiClient.downloadPdf(sessionId, `${filename || 'formatted'}.pdf`);
     } catch (err: any) {
       alert('Failed to download PDF: ' + err.message);
     }
@@ -512,6 +526,30 @@ const PreviewPage: React.FC = () => {
             <span>Summary Report</span>
           </button>
         </div>
+
+        {/* ─── Document Stats Section ─── */}
+        {docStats && (
+          <div style={{ padding: '0.5rem 1rem 0.5rem' }}>
+            <div style={{ fontSize: '0.7rem', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.6rem', marginTop: '0.2rem' }}>
+              📊 Document Stats
+            </div>
+            <div style={{ backgroundColor: 'white', border: '1px solid var(--border)', borderRadius: '8px', padding: '0.65rem 0.5rem', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.45rem' }}>
+              {[
+                { label: 'Words', value: docStats.wordCount.toLocaleString(), emoji: '📝' },
+                { label: 'Paragraphs', value: docStats.paragraphs, emoji: '📄' },
+                { label: 'Headings', value: docStats.headings, emoji: '🏷️' },
+                { label: 'Read Time', value: `~${docStats.readingMinutes}m`, emoji: '⏱️' },
+                { label: 'Tables', value: docStats.tables, emoji: '📋' },
+                { label: 'Lists', value: docStats.lists, emoji: '🔹' },
+              ].map(stat => (
+                <div key={stat.label} style={{ textAlign: 'center', padding: '0.35rem 0.2rem', borderRadius: '6px', backgroundColor: 'var(--bg-panel)' }}>
+                  <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 500 }}>{stat.emoji} {stat.label}</div>
+                  <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--primary)', marginTop: '0.1rem' }}>{stat.value}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* ─── View Switcher Section ─── */}
         <div style={{ padding: '0.5rem 1rem 0.5rem' }}>

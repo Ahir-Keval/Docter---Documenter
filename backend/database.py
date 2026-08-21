@@ -4,9 +4,9 @@ from datetime import datetime, timedelta
 from typing import List, Dict, Any, Optional
 from backend.supabase_client import get_supabase_client
 
-# On Vercel serverless, use /tmp directory which is writable
+# On Vercel serverless or Render, use /tmp directory which is writable
 db_dir = os.path.dirname(os.path.abspath(__file__))
-if os.getenv("VERCEL") or not os.access(db_dir, os.W_OK):
+if os.getenv("VERCEL") or os.getenv("RENDER") or not os.access(db_dir, os.W_OK):
     import tempfile
     DB_PATH = os.path.join(tempfile.gettempdir(), "app.sqlite")
 else:
@@ -235,12 +235,34 @@ def cleanup_expired_records(days: int = 7) -> Dict[str, int]:
         "expired_batches_deleted": len(expired_batches),
     }
 
+import time as _time
+
+_CLEANUP_FLAG = os.path.join(
+    tempfile.gettempdir() if (os.getenv("VERCEL") or os.getenv("RENDER")) else os.path.dirname(os.path.abspath(__file__)),
+    "last_cleanup.txt"
+)
+
+def _should_run_cleanup() -> bool:
+    """Returns True only if 24+ hours have passed since last cleanup."""
+    try:
+        if os.path.exists(_CLEANUP_FLAG):
+            with open(_CLEANUP_FLAG, "r") as f:
+                last_ts = float(f.read().strip() or "0")
+            if _time.time() - last_ts < 86400:  # 24 hours
+                return False
+        with open(_CLEANUP_FLAG, "w") as f:
+            f.write(str(_time.time()))
+        return True
+    except Exception:
+        return False
+
 def get_all_history(user_id: Any) -> Dict[str, List[Dict[str, Any]]]:
     """Returns documents and batches for a specific user, after auto-cleaning expired ones."""
-    try:
-        cleanup_expired_records(days=7)
-    except Exception:
-        pass
+    if _should_run_cleanup():
+        try:
+            cleanup_expired_records(days=7)
+        except Exception:
+            pass
 
     docs_list = []
     batches_list = []
