@@ -17,6 +17,14 @@ class RAGService:
             print(f"[RAGService] Document path for session {session_id} not found.")
             return
 
+        # Mark indexing as in-progress
+        status_path = os.path.join(session_dir, "index_status.json")
+        try:
+            with open(status_path, "w") as f:
+                json.dump({"status": "indexing"}, f)
+        except Exception:
+            pass
+
         try:
             with open(doc_path, "rb") as f:
                 file_bytes = f.read()
@@ -32,11 +40,39 @@ class RAGService:
                 with open(os.path.join(session_dir, "raw_chunks.json"), "w") as f:
                     json.dump(chunks, f)
 
+                # Mark indexing as complete so the frontend knows it's safe to ask questions
+                with open(status_path, "w") as f:
+                    json.dump({"status": "ready", "chunk_count": len(chunks)}, f)
+
                 print(f"[RAGService] Successfully indexed {len(chunks)} chunks for session {session_id}")
             else:
                 print(f"[RAGService] No text chunks extracted for session {session_id}")
+                with open(status_path, "w") as f:
+                    json.dump({"status": "empty"}, f)
         except Exception as e:
             print(f"[RAGService] Error processing RAG document {session_id}: {e}")
+            try:
+                with open(status_path, "w") as f:
+                    json.dump({"status": "error", "detail": str(e)}, f)
+            except Exception:
+                pass
+
+    @staticmethod
+    def get_index_status(session_id: str) -> dict:
+        """Returns current indexing status for a session: 'not_started', 'indexing', 'ready', 'empty', or 'error'."""
+        session_dir = SessionManager.get_session_dir(session_id)
+        status_path = os.path.join(session_dir, "index_status.json")
+        if not os.path.exists(status_path):
+            # Check if raw_chunks already exist from a previous run
+            chunks_path = os.path.join(session_dir, "raw_chunks.json")
+            if os.path.exists(chunks_path):
+                return {"status": "ready"}
+            return {"status": "not_started"}
+        try:
+            with open(status_path, "r") as f:
+                return json.load(f)
+        except Exception:
+            return {"status": "unknown"}
 
     @staticmethod
     def ask_question(session_id: str, question: str, history: list = [], api_key: str = None):

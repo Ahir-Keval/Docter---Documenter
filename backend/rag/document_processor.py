@@ -8,8 +8,17 @@ from backend.rag.config import rag_settings
 from openpyxl import load_workbook
 from pptx import Presentation
 from langchain_text_splitters import RecursiveCharacterTextSplitter
-# FastEmbed ONNX embedding initialized lazily when needed
-embedding_model = None
+# FastEmbed ONNX model singleton — loaded once on first use to avoid expensive re-init on every request
+_embedding_model = None
+
+
+def _get_embedding_model():
+    """Returns a cached FastEmbed TextEmbedding instance (lazy-loaded singleton)."""
+    global _embedding_model
+    if _embedding_model is None:
+        from fastembed import TextEmbedding
+        _embedding_model = TextEmbedding(model_name="BAAI/bge-small-en-v1.5", threads=1)
+    return _embedding_model
 
 
 def extract_text(file_bytes: bytes, filename: str) -> str:
@@ -93,9 +102,8 @@ def get_embeddings(chunks: list) -> list:
     if not chunks:
         return []
     try:
-        from fastembed import TextEmbedding
-        embedding_model = TextEmbedding(model_name="BAAI/bge-small-en-v1.5", threads=1)
-        embedding_generator = embedding_model.embed(chunks, batch_size=2)
+        model = _get_embedding_model()
+        embedding_generator = model.embed(chunks, batch_size=2)
         return [vec.tolist() for vec in embedding_generator]
     except Exception as e:
         print(f"[DocumentProcessor] FastEmbed not installed/skipped: {e}")
@@ -105,12 +113,12 @@ def get_embeddings(chunks: list) -> list:
 
 def generate_answer(question: str, context_chunks: list, history: list = [], api_key: str = None):
     context_text = "\n\n".join(context_chunks)
-    
+
     history_text = ""
     for msg in history:
         role = "User" if msg.get("role") == "user" else "AI"
         history_text += f"{role}: {msg.get('content')}\n"
-    
+
     prompt = f"""
             You are Docter's AI Document Assistant. Your job is to help users understand and extract information from the document(s) they've uploaded, answering clearly, accurately, and grounded strictly in the provided context.
 
@@ -134,51 +142,29 @@ def generate_answer(question: str, context_chunks: list, history: list = [], api
 
             Current Question: {question}
             """
-    
+
     groq_models = [
         "llama-3.1-8b-instant",
         "llama3-8b-8192",
         "gemma2-9b-it",
     ]
-    
-    last_error = None
+
     groq_api_key = api_key or os.getenv("GROQ_API_KEY") or rag_settings.GROQ_API_KEY
 
+    from backend.llm import get_provider
     for model in groq_models:
         try:
-            resp = requests.post(
-                "https://api.groq.com/openai/v1/chat/completions",
-                headers={
-                    "Authorization": f"Bearer {groq_api_key}",
-                    "Content-Type": "application/json"
-                },
-                json={
-                    "model": model,
-                    "messages": [{"role": "user", "content": prompt}],
-                    "temperature": 0.3,
-                    "stream": True
-                },
-                timeout=60,
-                stream=True
-            )
-            if resp.status_code != 200:
-                continue
-
-            for line in resp.iter_lines():
-                if line:
-                    line = line.decode('utf-8')
-                    if line.startswith('data: ') and line != 'data: [DONE]':
-                        try:
-                            data = json.loads(line[6:])
-                            if data['choices'][0]['delta'].get('content'):
-                                yield data['choices'][0]['delta']['content']
-                        except Exception:
-                            pass
-            return
+            provider = get_provider("groq", api_key=groq_api_key, model=model)
+            yielded = False
+            for chunk in provider.stream_completion(prompt, temperature=0.3):
+                yield chunk
+                yielded = True
+            if yielded:
+                return
         except Exception as e:
-            last_error = e
+            print(f"[generate_answer] Model {model} failed: {e}")
             continue
-    
+
     # Smart local fallback if Groq cloud is unreachable
     yield "### 📄 Document Summary & Context Insights\n\n"
     yield "Here is the key information extracted directly from your document:\n\n"
@@ -186,3 +172,4 @@ def generate_answer(question: str, context_chunks: list, history: list = [], api
         clean_c = re.sub(r'\[Document Section \d+ of \d+\]', '', chunk).strip()
         if clean_c:
             yield f"**Point {i+1}**: {clean_c[:300]}...\n\n"
+

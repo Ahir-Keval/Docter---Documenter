@@ -1,6 +1,7 @@
 import json
+import requests
 import httpx
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Generator
 from backend.llm.base import LLMProvider
 
 PROMPT = """You are an expert document structural analyzer.
@@ -73,3 +74,37 @@ class GroqProvider(LLMProvider):
                 return res.status_code == 200
             except Exception:
                 return False
+
+    def stream_completion(self, prompt: str, temperature: float = 0.3) -> Generator[str, None, None]:
+        """Streams text tokens from Groq API for the given prompt."""
+        try:
+            resp = requests.post(
+                self.url,
+                headers={
+                    "Authorization": f"Bearer {self.api_key}",
+                    "Content-Type": "application/json"
+                },
+                json={
+                    "model": self.model,
+                    "messages": [{"role": "user", "content": prompt}],
+                    "temperature": temperature,
+                    "stream": True
+                },
+                timeout=60,
+                stream=True
+            )
+            if resp.status_code != 200:
+                return
+            for line in resp.iter_lines():
+                if line:
+                    line = line.decode("utf-8")
+                    if line.startswith("data: ") and line != "data: [DONE]":
+                        try:
+                            data = json.loads(line[6:])
+                            content = data["choices"][0]["delta"].get("content")
+                            if content:
+                                yield content
+                        except Exception:
+                            pass
+        except Exception as e:
+            print(f"[GroqProvider] stream_completion error: {e}")

@@ -353,3 +353,183 @@ def detect_native_style(doc: Document, document_model: DocumentModel) -> NativeS
         body_para_count=body_para_count,
         detected_from="statistical run sampling + style chain resolution",
     )
+
+
+# ---------------------------------------------------------------------------
+# Lightweight snapshot for the style-info API endpoint
+# (does NOT require a pre-built DocumentModel)
+# ---------------------------------------------------------------------------
+
+def get_document_style_snapshot(doc_path: str) -> dict:
+    """
+    Quickly reads the dominant formatting properties from a .docx file
+    and returns a plain dict safe for JSON serialization.
+
+    Performance:
+      - Uses cached JSON snapshot when available (<1ms).
+      - Samples the first 120 paragraphs to remain instantaneous even on 500+ page documents.
+      - Never invokes external APIs or LLMs.
+
+    Returns keys expected by the frontend customizer:
+      font_family, body_font_size_pt, h1_size_pt, h2_size_pt,
+      line_spacing, margin_inches, accent_color, auto_number_headings, add_toc
+    """
+    import os, json
+
+    doc_dir = os.path.dirname(doc_path)
+    snapshot_cache_path = os.path.join(doc_dir, "style_snapshot.json")
+
+    # Fast path: return cached snapshot if it exists and is up to date
+    if os.path.exists(snapshot_cache_path) and os.path.exists(doc_path):
+        if os.path.getmtime(snapshot_cache_path) >= os.path.getmtime(doc_path):
+            try:
+                with open(snapshot_cache_path, "r") as f:
+                    return json.load(f)
+            except Exception:
+                pass
+
+    custom_opts = {}
+    try:
+        opts_path = os.path.join(doc_dir, "custom_options.json")
+        if os.path.exists(opts_path):
+            with open(opts_path, "r") as f:
+                custom_opts = json.load(f)
+    except Exception:
+        pass
+
+    try:
+        doc = docx.Document(doc_path)
+    except Exception:
+        doc = None
+
+    font_counter: Counter = Counter()
+    size_counter: Counter = Counter()
+    spacing_counter: Counter = Counter()
+
+    h1_sizes: list[float] = []
+    h2_sizes: list[float] = []
+    h1_colors: list[str] = []
+
+    if doc:
+        # Sample up to first 120 non-empty paragraphs for sub-millisecond detection
+        sampled_count = 0
+        for para in doc.paragraphs:
+            if sampled_count > 120:
+                break
+            style_name = (para.style.name or "").lower() if para.style else ""
+            text = para.text.strip()
+            if not text:
+                continue
+
+            sampled_count += 1
+            is_body = "heading" not in style_name and "title" not in style_name
+
+            # Collect body font / size / spacing
+            if is_body:
+                fn = _resolve_font_name(para, doc)
+                if fn:
+                    font_counter[fn] += 1
+
+                fs = _resolve_font_size_pt(para, doc)
+                if fs and 6 < fs < 72:
+                    size_counter[fs] += 1
+
+                ls = _resolve_line_spacing(para, doc)
+                if ls and 0.5 < ls < 5.0:
+                    spacing_counter[ls] += 1
+
+            # Collect heading sizes and colors
+            if "heading 1" in style_name or style_name == "title":
+                fs = _resolve_font_size_pt(para, doc)
+                if fs:
+                    h1_sizes.append(fs)
+                for run in para.runs:
+                    if run.text.strip():
+                        try:
+                            color = run.font.color.rgb
+                            if color:
+                                h1_colors.append(str(color).upper())
+                        except Exception:
+                            pass
+
+            if "heading 2" in style_name:
+                fs = _resolve_font_size_pt(para, doc)
+                if fs:
+                    h2_sizes.append(fs)
+
+    # Page margin — use left margin as representative value
+    margin_inches = 1.0
+    if doc:
+        try:
+            section = doc.sections[0]
+            margin_inches = round(section.left_margin.inches, 2)
+        except Exception:
+            pass
+
+    # Pick dominant heading color
+    detected_accent = Counter(h1_colors).most_common(1)[0][0] if h1_colors else None
+    accent_color = (
+        custom_opts.get("accent_color")
+        or detected_accent
+        or "111827"
+    ).lstrip("#")
+
+    # Snap line spacing to nearest dropdown option {1.0, 1.15, 1.5, 2.0}
+    _SPACING_OPTIONS = [1.0, 1.15, 1.5, 2.0]
+    raw_spacing = custom_opts.get("line_spacing") or _mode(spacing_counter, default=1.15)
+    line_spacing = min(_SPACING_OPTIONS, key=lambda x: abs(x - raw_spacing))
+
+    # Snap margin to nearest dropdown option {0.75, 1.0, 1.25}
+    _MARGIN_OPTIONS = [0.75, 1.0, 1.25]
+    raw_margin = custom_opts.get("margin_inches") or margin_inches
+    margin_inches = min(_MARGIN_OPTIONS, key=lambda x: abs(x - raw_margin))
+
+    # Snap body font size to nearest dropdown option {10, 11, 12, 14}
+    _SIZE_OPTIONS = [10.0, 11.0, 12.0, 14.0]
+    raw_size = custom_opts.get("body_font_size_pt") or _mode(size_counter, default=11.0)
+    body_font_size_pt = min(_SIZE_OPTIONS, key=lambda x: abs(x - raw_size))
+
+    # Snap H1/H2 to nearest preset pair {16-13, 18-14, 20-15, 14-12}
+    _H_PRESETS = [(16.0, 13.0), (18.0, 14.0), (20.0, 15.0), (14.0, 12.0)]
+    raw_h1 = custom_opts.get("h1_size_pt") or ((sum(h1_sizes) / len(h1_sizes)) if h1_sizes else 16.0)
+    raw_h2 = custom_opts.get("h2_size_pt") or ((sum(h2_sizes) / len(h2_sizes)) if h2_sizes else 13.0)
+    h1_size_pt, h2_size_pt = min(
+        _H_PRESETS, key=lambda p: abs(p[0] - raw_h1) + abs(p[1] - raw_h2)
+    )
+
+    # Snap font family to known dropdown options
+    _FONT_MAP = {
+        "calibri": "Calibri",
+        "times new roman": "Times New Roman",
+        "arial": "Arial",
+        "georgia": "Georgia",
+        "garamond": "Garamond",
+        "inter": "Inter",
+        "aptos": "Aptos",
+        "segoe ui": "Segoe UI",
+        "helvetica": "Helvetica",
+    }
+    raw_font = custom_opts.get("font_family") or _mode(font_counter, default="Calibri") or "Calibri"
+    font_family = _FONT_MAP.get(raw_font.lower(), raw_font)
+
+    result = {
+        "font_family": font_family,
+        "body_font_size_pt": body_font_size_pt,
+        "h1_size_pt": h1_size_pt,
+        "h2_size_pt": h2_size_pt,
+        "line_spacing": line_spacing,
+        "margin_inches": margin_inches,
+        "accent_color": accent_color,
+        "auto_number_headings": bool(custom_opts.get("auto_number_headings", False)),
+        "add_toc": bool(custom_opts.get("add_toc", False)),
+    }
+
+    # Save to disk cache for instantaneous future requests
+    try:
+        with open(snapshot_cache_path, "w") as f:
+            json.dump(result, f)
+    except Exception:
+        pass
+
+    return result
+

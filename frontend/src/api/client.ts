@@ -255,6 +255,24 @@ export const apiClient = {
     });
     return parseJsonResponse(res);
   },
+
+  async getStyleSnapshot(sessionId: string): Promise<{
+    status: string;
+    snapshot: {
+      font_family?: string;
+      body_font_size_pt?: number;
+      h1_size_pt?: number;
+      h2_size_pt?: number;
+      line_spacing?: number;
+      margin_inches?: number;
+      accent_color?: string;
+      auto_number_headings?: boolean;
+      add_toc?: boolean;
+    };
+  }> {
+    const res = await apiFetch(`${API_BASE}/documents/${sessionId}/style-snapshot`);
+    return parseJsonResponse(res);
+  },
   
   getDownloadUrl(sessionId: string): string {
     const token = localStorage.getItem('auth_token');

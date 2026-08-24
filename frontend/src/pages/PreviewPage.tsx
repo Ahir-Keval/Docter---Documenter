@@ -138,6 +138,32 @@ const PreviewPage: React.FC = () => {
   const [autoNumberHeadings, setAutoNumberHeadings] = useState(false);
   const [addToc, setAddToc] = useState(false);
 
+  // Fetch actual document style snapshot to seed the customizer with real values
+  const fetchStyleSnapshot = async () => {
+    if (!sessionId) return;
+    try {
+      const res = await apiClient.getStyleSnapshot(sessionId);
+      if (res && res.snapshot) {
+        const s = res.snapshot;
+        if (s.font_family) setFontFamily(s.font_family);
+        if (s.body_font_size_pt) setBodyFontSizePt(s.body_font_size_pt);
+        if (s.h1_size_pt) setH1SizePt(s.h1_size_pt);
+        if (s.h2_size_pt) setH2SizePt(s.h2_size_pt);
+        if (s.line_spacing) setLineSpacing(s.line_spacing);
+        if (s.margin_inches) setMarginInches(s.margin_inches);
+        if (s.accent_color) setAccentColor(s.accent_color.replace('#', ''));
+        if (s.auto_number_headings !== undefined) setAutoNumberHeadings(Boolean(s.auto_number_headings));
+        if (s.add_toc !== undefined) setAddToc(Boolean(s.add_toc));
+      }
+    } catch (err) {
+      console.warn('Failed to fetch document style snapshot:', err);
+    }
+  };
+
+  useEffect(() => {
+    fetchStyleSnapshot();
+  }, [sessionId]);
+
   // Fetch formatted preview (clamped to available pages)
   const fetchFormatted = async () => {
     if (!sessionId) return;
@@ -225,8 +251,10 @@ const PreviewPage: React.FC = () => {
         add_toc: addToc
       });
       await fetchFormatted();
+      showToast('✅ Custom styling applied successfully!', 'success');
     } catch (err: any) {
       console.error('Failed customizer update:', err);
+      showToast('Failed to apply changes: ' + (err.message || err), 'error');
     } finally {
       setCustomizing(false);
     }
@@ -403,6 +431,12 @@ const PreviewPage: React.FC = () => {
                       <option value="Arial">Arial (Sans)</option>
                       <option value="Georgia">Georgia (Serif)</option>
                       <option value="Garamond">Garamond (Editorial)</option>
+                      <option value="Aptos">Aptos (Modern Office)</option>
+                      <option value="Segoe UI">Segoe UI</option>
+                      <option value="Helvetica">Helvetica</option>
+                      {!['Calibri', 'Times New Roman', 'Inter', 'Arial', 'Georgia', 'Garamond', 'Aptos', 'Segoe UI', 'Helvetica'].includes(fontFamily) && (
+                        <option value={fontFamily}>{fontFamily} (Detected)</option>
+                      )}
                     </select>
                   </div>
 
@@ -415,6 +449,9 @@ const PreviewPage: React.FC = () => {
                       <option value={11.0}>11 pt (Standard)</option>
                       <option value={12.0}>12 pt (Academic)</option>
                       <option value={14.0}>14 pt (Large Print)</option>
+                      {![10.0, 11.0, 12.0, 14.0].includes(bodyFontSizePt) && (
+                        <option value={bodyFontSizePt}>{bodyFontSizePt} pt (Detected)</option>
+                      )}
                     </select>
                   </div>
 
@@ -424,10 +461,13 @@ const PreviewPage: React.FC = () => {
                     <select value={`${h1SizePt}-${h2SizePt}`}
                       onChange={(e) => { const [h1, h2] = e.target.value.split('-').map(Number); setH1SizePt(h1); setH2SizePt(h2); }}
                       style={{ width: '100%', padding: '0.45rem 0.6rem', borderRadius: '6px', border: '1px solid #FDE68A', backgroundColor: 'white', fontSize: '0.82rem', fontWeight: 600, color: 'var(--primary)', cursor: 'pointer', outline: 'none' }}>
-                      <option value="16-13">Standard (H1: 16pt)</option>
-                      <option value="18-14">Executive (H1: 18pt)</option>
-                      <option value="20-15">Impact (H1: 20pt)</option>
-                      <option value="14-12">Compact (H1: 14pt)</option>
+                      <option value="16-13">Standard (H1: 16pt, H2: 13pt)</option>
+                      <option value="18-14">Executive (H1: 18pt, H2: 14pt)</option>
+                      <option value="20-15">Impact (H1: 20pt, H2: 15pt)</option>
+                      <option value="14-12">Compact (H1: 14pt, H2: 12pt)</option>
+                      {!['16-13', '18-14', '20-15', '14-12'].includes(`${h1SizePt}-${h2SizePt}`) && (
+                        <option value={`${h1SizePt}-${h2SizePt}`}>Custom (H1: {h1SizePt}pt, H2: {h2SizePt}pt)</option>
+                      )}
                     </select>
                   </div>
 
@@ -440,6 +480,9 @@ const PreviewPage: React.FC = () => {
                       <option value={1.15}>1.15x Compact</option>
                       <option value={1.5}>1.5x Standard</option>
                       <option value={2.0}>2.0x Double</option>
+                      {![1.0, 1.15, 1.5, 2.0].includes(lineSpacing) && (
+                        <option value={lineSpacing}>{lineSpacing}x (Detected)</option>
+                      )}
                     </select>
                   </div>
 
@@ -451,6 +494,9 @@ const PreviewPage: React.FC = () => {
                       <option value={1.0}>1.0 in — Standard</option>
                       <option value={0.75}>0.75 in — Narrow</option>
                       <option value={1.25}>1.25 in — Wide</option>
+                      {![0.75, 1.0, 1.25].includes(marginInches) && (
+                        <option value={marginInches}>{marginInches} in (Detected)</option>
+                      )}
                     </select>
                   </div>
 
