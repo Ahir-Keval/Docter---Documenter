@@ -1,27 +1,39 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=Geist+Mono:wght@400;500&display=swap');
 
 :root {
-  /* Color Palette */
-  --bg-main: #FAFAFA;
+  /* Surfaces */
+  --bg-main: #F8F7F5;
   --bg-card: #FFFFFF;
-  --bg-panel: #F3F4F6;
-  --primary: #1A2744;
-  --primary-hover: #2B3A5A;
-  --primary-light: #E8EDF5;
-  --accent: #3B82F6;
-  --text-main: #1F2937;
-  --text-muted: #6B7280;
-  --border: #E5E7EB;
+  --bg-panel: #F2F1EF;
+  --bg-raised: #EDECE9;
+
+  /* Brand */
+  --primary: #18181B;
+  --primary-hover: #27272A;
+  --primary-light: #F4F4F5;
+
+  /* Single accent */
+  --accent: #2563EB;
+  --accent-light: #EFF6FF;
+  --accent-subtle: rgba(37, 99, 235, 0.08);
+
+  /* Text */
+  --text-main: #18181B;
+  --text-body: #3F3F46;
+  --text-muted: #71717A;
+
+  /* Borders */
+  --border: #E4E4E7;
+  --border-strong: #D4D4D8;
   
   /* Status Colors */
-  --success: #10B981;
-  --warning: #F59E0B;
-  --error: #EF4444;
-  --mono-green: #059669;
+  --success: #16A34A;
+  --warning: #D97706;
+  --error: #DC2626;
 
   /* Typography */
-  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
-  --font-mono: 'JetBrains Mono', monospace;
+  --font-sans: 'Geist', 'Inter', system-ui, -apple-system, sans-serif;
+  --font-mono: 'Geist Mono', 'JetBrains Mono', monospace;
 
   /* Spacing */
   --spacing-1: 0.25rem;
@@ -32,14 +44,15 @@
   --spacing-8: 2rem;
 
   /* Shadows */
-  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
-  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+  --shadow-sm: 0 1px 2px 0 rgba(0,0,0,0.04);
+  --shadow-md: 0 2px 8px 0 rgba(0,0,0,0.07);
+  --shadow-lg: 0 4px 16px 0 rgba(0,0,0,0.08);
   
   /* Radii */
-  --radius-md: 0.5rem;
-  --radius-lg: 0.75rem;
-  --radius-xl: 1rem;
+  --radius-sm: 0.25rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.75rem;
 }
 
 * {
@@ -108,17 +121,15 @@ body {
 @media (hover: hover) {
   .btn-primary:hover {
     background-color: var(--primary-hover);
-    box-shadow: 0 4px 14px 0 rgba(26, 39, 68, 0.39);
   }
 }
 
 .btn-primary:active {
   background-color: var(--primary-hover);
-  box-shadow: 0 2px 5px 0 rgba(26, 39, 68, 0.2);
 }
 
 .btn-secondary {
-  background-color: white;
+  background-color: var(--bg-card);
   color: var(--text-main);
   border: 1px solid var(--border);
 }
@@ -126,14 +137,12 @@ body {
 @media (hover: hover) {
   .btn-secondary:hover {
     background-color: var(--bg-panel);
-    border-color: #d1d5db;
-    box-shadow: 0 2px 8px 0 rgba(0, 0, 0, 0.05);
+    border-color: var(--border-strong);
   }
 }
 
 .btn-secondary:active {
   background-color: var(--bg-panel);
-  box-shadow: none;
 }
 
 .card {
@@ -148,7 +157,7 @@ body {
 @media (hover: hover) {
   .card:hover {
     box-shadow: var(--shadow-md);
-    border-color: #D1D5DB;
+    border-color: var(--border-strong);
   }
 }
 
@@ -202,27 +211,37 @@ body {
 @media (hover: hover) {
   .user-avatar-link:hover {
     background-color: transparent;
-    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+    opacity: 0.8;
   }
 }
 
 /* Typography Classes */
 .h1 {
-  font-size: 2.25rem;
-  font-weight: 700;
-  letter-spacing: -0.025em;
+  font-size: 2.5rem;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1.1;
   color: var(--primary);
 }
 
 .h2 {
-  font-size: 1.5rem;
-  font-weight: 600;
-  letter-spacing: -0.025em;
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
 }
 
 .h3 {
   font-size: 1.25rem;
   font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.eyebrow {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
 }
 
 .text-muted {
@@ -248,7 +267,7 @@ body {
 .input:focus {
   outline: none;
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+  box-shadow: 0 0 0 2px var(--accent-subtle);
 }
 
 /* Custom Scrollbar for panels */
@@ -432,20 +451,29 @@ body {
 
 /* ── Dark Mode Theme ── */
 [data-theme="dark"] {
-  --bg-main: #0B0F19;
-  --bg-card: #151C2C;
-  --bg-panel: #1A2236;
-  --primary: #E2E8F0;
-  --primary-hover: #F8FAFC;
-  --primary-light: #1E293B;
-  --accent: #60A5FA;
-  --text-main: #E2E8F0;
-  --text-muted: #94A3B8;
-  --border: #2A364F;
-  
-  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.5);
-  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.6), 0 2px 4px -1px rgba(0, 0, 0, 0.4);
-  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.7), 0 4px 6px -2px rgba(0, 0, 0, 0.5);
+  --bg-main: #0C0C0E;
+  --bg-card: #131316;
+  --bg-panel: #18181B;
+  --bg-raised: #1F1F23;
+
+  --primary: #FAFAFA;
+  --primary-hover: #FFFFFF;
+  --primary-light: #27272A;
+
+  --accent: #3B82F6;
+  --accent-light: #1D3461;
+  --accent-subtle: rgba(59, 130, 246, 0.10);
+
+  --text-main: #FAFAFA;
+  --text-body: #D4D4D8;
+  --text-muted: #71717A;
+
+  --border: #27272A;
+  --border-strong: #3F3F46;
+
+  --shadow-sm: 0 1px 2px 0 rgba(0,0,0,0.4);
+  --shadow-md: 0 2px 8px 0 rgba(0,0,0,0.5);
+  --shadow-lg: 0 4px 16px 0 rgba(0,0,0,0.6);
 }
 
 [data-theme="dark"] body {

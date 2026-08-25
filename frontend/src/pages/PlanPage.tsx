@@ -82,7 +82,7 @@ const PlanPage: React.FC = () => {
         
         {/* Banner with 1-Click Instant Auto-Fix */}
         <div style={{
-          background: 'linear-gradient(135deg, #1E1B4B 0%, #312E81 100%)',
+          backgroundColor: 'var(--primary)',
           color: 'white',
           padding: '1.5rem 2rem',
           borderRadius: 'var(--radius-lg)',
@@ -92,11 +92,11 @@ const PlanPage: React.FC = () => {
           alignItems: 'center',
           flexWrap: 'wrap',
           gap: '1rem',
-          boxShadow: '0 10px 25px rgba(49, 46, 129, 0.25)'
+          boxShadow: 'var(--shadow-md)'
         }}>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '1.25rem', fontWeight: 700, marginBottom: '0.25rem' }}>
-              <Zap color="#F59E0B" size={24} fill="#F59E0B" /> ⚡ Instant Auto-Fix Ready
+              <Zap size={24} color="var(--warning)" fill="var(--warning)" /> Instant Auto-Fix Ready
             </div>
             <p style={{ margin: 0, opacity: 0.85, fontSize: '0.95rem' }}>
               Auto-fix typography, table alignment, list styles, and empty spaces in 1-click.
@@ -106,21 +106,17 @@ const PlanPage: React.FC = () => {
             className="btn" 
             onClick={handleInstantFix}
             style={{
-              backgroundColor: '#F59E0B',
-              color: '#1E1B4B',
+              backgroundColor: 'white',
+              color: 'var(--primary)',
               fontWeight: 700,
               fontSize: '1rem',
               padding: '0.75rem 1.5rem',
-              borderRadius: 'var(--radius-md)',
               border: 'none',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.5rem',
-              boxShadow: '0 4px 14px rgba(245, 158, 11, 0.4)'
+              boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
+              cursor: 'pointer'
             }}
           >
-            Instant 1-Click Auto-Fix <ArrowRight size={18} />
+            Run Auto-Fix
           </button>
         </div>
 

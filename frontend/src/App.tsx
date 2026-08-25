@@ -40,7 +40,8 @@ function Header() {
 
   return (
     <header style={{ 
-      backgroundColor: 'white', 
+      background: 'rgba(248,247,245,0.92)', 
+      backdropFilter: 'blur(10px)',
       borderBottom: '1px solid var(--border)',
       padding: '0.85rem 1.5rem',
       position: 'sticky',
@@ -69,7 +70,7 @@ function Header() {
                   display: 'flex', alignItems: 'center', gap: '0.4rem'
                 }}
               >
-                <Files size={16} color="#7C3AED" /> Batch Mode
+                <Files size={16} /> Batch Mode
               </Link>
 
               <Link 
@@ -81,7 +82,7 @@ function Header() {
                   display: 'flex', alignItems: 'center', gap: '0.4rem'
                 }}
               >
-                <History size={16} color="var(--accent)" /> My Library
+                <History size={16} /> My Library
               </Link>
 
               <Link 
@@ -93,7 +94,7 @@ function Header() {
                   display: 'flex', alignItems: 'center', gap: '0.4rem'
                 }}
               >
-                <Info size={16} color="#059669" /> About Us
+                <Info size={16} /> About Us
               </Link>
 
               <Link 
@@ -105,7 +106,7 @@ function Header() {
                   display: 'flex', alignItems: 'center', gap: '0.4rem'
                 }}
               >
-                <User size={16} color="#0EA5E9" /> Profile
+                <User size={16} /> Profile
               </Link>
             </nav>
           )}
@@ -147,7 +148,7 @@ function Header() {
                     ) : (
                       <div style={{
                         width: 32, height: 32, borderRadius: '50%',
-                        background: 'linear-gradient(135deg, #0EA5E9, #7C3AED)',
+                        background: 'var(--primary)',
                         color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center',
                         fontSize: '0.85rem', fontWeight: 700
                       }}>
@@ -221,7 +222,7 @@ function Header() {
                     {currentUser.avatar_url ? (
                       <img src={currentUser.avatar_url} alt="Avatar" style={{ width: 40, height: 40, borderRadius: '50%', objectFit: 'cover' }} />
                     ) : (
-                      <div style={{ width: 40, height: 40, borderRadius: '50%', background: 'linear-gradient(135deg, #0EA5E9, #7C3AED)', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '0.95rem' }}>
+                      <div style={{ width: 40, height: 40, borderRadius: '50%', background: 'var(--primary)', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '0.95rem' }}>
                         {(currentUser.full_name || currentUser.email).charAt(0).toUpperCase()}
                       </div>
                     )}
@@ -234,18 +235,18 @@ function Header() {
 
                 <nav style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
                   <Link to="/batch" onClick={() => setIsMobileMenuOpen(false)} className="mobile-drawer-item">
-                    <Files size={18} color="#7C3AED" /> Batch Mode
+                    <Files size={18} /> Batch Mode
                   </Link>
                   <Link to="/history" onClick={() => setIsMobileMenuOpen(false)} className="mobile-drawer-item">
-                    <History size={18} color="var(--accent)" /> My Library
+                    <History size={18} /> My Library
                   </Link>
                   <Link to="/about" onClick={() => setIsMobileMenuOpen(false)} className="mobile-drawer-item">
-                    <Info size={18} color="#059669" /> About Us
+                    <Info size={18} /> About Us
                   </Link>
                   {currentUser && (
                     <>
                       <Link to="/profile" onClick={() => setIsMobileMenuOpen(false)} className="mobile-drawer-item">
-                        <User size={18} color="#0EA5E9" /> Profile Settings
+                        <User size={18} /> Profile Settings
                       </Link>
                       <Link to="/settings" onClick={() => setIsMobileMenuOpen(false)} className="mobile-drawer-item">
                         <SettingsIcon size={18} color="var(--primary)" /> App Settings

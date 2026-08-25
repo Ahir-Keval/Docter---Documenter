@@ -21,8 +21,8 @@ const AboutPage: React.FC = () => {
 
         {/* Hero Banner */}
         <div style={{ textAlign: 'center', marginBottom: '3.5rem' }}>
-          <span style={{ fontSize: '0.82rem', fontWeight: 700, padding: '0.35rem 0.9rem', borderRadius: '20px', backgroundColor: 'rgba(59,130,246,0.1)', color: 'var(--accent)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-            ⚡ ABOUT DOCTER AI STUDIO
+          <span className="eyebrow">
+            About
           </span>
           <h1 className="h1" style={{ marginTop: '0.75rem', marginBottom: '0.75rem', fontSize: '2.5rem' }}>
             Reinventing Document Aesthetics
@@ -35,7 +35,9 @@ const AboutPage: React.FC = () => {
         {/* Core Pillars Grid */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1.5rem', marginBottom: '3.5rem' }}>
           <div className="card" style={{ padding: '1.75rem' }}>
-            <Sparkles size={32} color="var(--accent)" style={{ marginBottom: '0.75rem' }} />
+            <div style={{ width:40, height:40, borderRadius:'50%', background:'var(--bg-panel)', display:'flex', alignItems:'center', justifyContent:'center', marginBottom:'1rem' }}>
+              <Sparkles size={20} color="var(--text-main)" />
+            </div>
             <h3 style={{ fontSize: '1.1rem', margin: '0 0 0.5rem 0' }}>Strict 60/40 Design Logic</h3>
             <p className="text-muted" style={{ fontSize: '0.9rem', margin: 0, lineHeight: 1.5 }}>
               Enforces asymmetric heading ratios, widow/orphan paragraph protection, baseline grid line spacing, and uniform 1-inch margins.
@@ -43,7 +45,9 @@ const AboutPage: React.FC = () => {
           </div>
 
           <div className="card" style={{ padding: '1.75rem' }}>
-            <Cpu size={32} color="#059669" style={{ marginBottom: '0.75rem' }} />
+            <div style={{ width:40, height:40, borderRadius:'50%', background:'var(--bg-panel)', display:'flex', alignItems:'center', justifyContent:'center', marginBottom:'1rem' }}>
+              <Cpu size={20} color="var(--text-main)" />
+            </div>
             <h3 style={{ fontSize: '1.1rem', margin: '0 0 0.5rem 0' }}>Streaming RAG Engine</h3>
             <p className="text-muted" style={{ fontSize: '0.9rem', margin: 0, lineHeight: 1.5 }}>
               Integrates FastEmbed vector similarity search with Pinecone vector database and Groq's Llama 3.3 for real-time document Q&A.
@@ -51,7 +55,9 @@ const AboutPage: React.FC = () => {
           </div>
 
           <div className="card" style={{ padding: '1.75rem' }}>
-            <ShieldCheck size={32} color="#7C3AED" style={{ marginBottom: '0.75rem' }} />
+            <div style={{ width:40, height:40, borderRadius:'50%', background:'var(--bg-panel)', display:'flex', alignItems:'center', justifyContent:'center', marginBottom:'1rem' }}>
+              <ShieldCheck size={20} color="var(--text-main)" />
+            </div>
             <h3 style={{ fontSize: '1.1rem', margin: '0 0 0.5rem 0' }}>Enterprise Privacy</h3>
             <p className="text-muted" style={{ fontSize: '0.9rem', margin: 0, lineHeight: 1.5 }}>
               Physical disk sessions and SQLite database records auto-expire after 7 days, maintaining strict confidentiality.
@@ -86,8 +92,8 @@ const AboutPage: React.FC = () => {
         <div className="card" style={{ padding: '2.25rem', marginBottom: '3.5rem', border: '1px solid var(--border)', backgroundColor: 'white' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1.5rem' }}>
             <div>
-              <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--accent)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                DEVELOPER & CREATOR
+              <span className="eyebrow">
+                Developer & Creator
               </span>
               <h2 style={{ fontSize: '1.4rem', fontWeight: 800, margin: '0.35rem 0 0.35rem 0', color: 'var(--text-main)' }}>
                 Keval Bambhaniya

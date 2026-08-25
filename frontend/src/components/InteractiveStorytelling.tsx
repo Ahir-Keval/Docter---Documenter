@@ -173,10 +173,10 @@ export const InteractiveStorytelling: React.FC = () => {
                   fontWeight: 700,
                   backgroundColor: activeStage === stg.id ? 'var(--accent)' : 'white',
                   color: activeStage === stg.id ? 'white' : 'var(--primary)',
-                  border: `1px solid ${activeStage === stg.id ? 'var(--accent)' : 'var(--border)'}`,
+                  border: `2px solid ${activeStage === stg.id ? 'var(--accent)' : 'transparent'}`,
                   whiteSpace: 'nowrap',
                   cursor: 'pointer',
-                  boxShadow: activeStage === stg.id ? '0 4px 12px rgba(59,130,246,0.3)' : 'none',
+                  boxShadow: 'none',
                   transition: 'all 0.15s ease'
                 }}
               >
@@ -231,8 +231,8 @@ export const InteractiveStorytelling: React.FC = () => {
                     key={idx}
                     style={{
                       fontSize: '0.8rem', fontWeight: 600, padding: '0.35rem 0.8rem', borderRadius: '6px',
-                      backgroundColor: ocrLabels.includes(label) ? 'rgba(59,130,246,0.12)' : 'var(--bg-panel)',
-                      color: ocrLabels.includes(label) ? 'var(--accent)' : 'var(--text-muted)',
+                      backgroundColor: 'var(--bg-panel)',
+                      color: ocrLabels.includes(label) ? 'var(--text-main)' : 'var(--text-muted)',
                       border: '1px solid var(--border)'
                     }}
                   >

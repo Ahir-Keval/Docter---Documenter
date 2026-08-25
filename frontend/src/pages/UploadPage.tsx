@@ -72,8 +72,8 @@ const UploadPage: React.FC = () => {
           
           {/* Header Title */}
           <div style={{ margin: '1rem 0 2rem 0' }}>
-            <span style={{ fontSize: '0.82rem', fontWeight: 700, padding: '0.35rem 0.9rem', borderRadius: '20px', backgroundColor: 'rgba(59,130,246,0.1)', color: 'var(--accent)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-              ⚡ AI-POWERED DOCUMENT STUDIO
+            <span className="eyebrow">
+              Document Formatting Studio
             </span>
             <h1 className="h1" style={{ marginTop: '0.75rem', marginBottom: '0.5rem', fontSize: '2.4rem' }}>Transform your documents</h1>
             <p className="text-muted" style={{ fontSize: '1.1rem', maxWidth: '640px', margin: '0 auto' }}>
@@ -89,9 +89,8 @@ const UploadPage: React.FC = () => {
               borderStyle: 'dashed', 
               borderWidth: '2px',
               borderColor: isDragging ? 'var(--accent)' : 'var(--border)',
-              backgroundColor: isDragging ? 'rgba(59, 130, 246, 0.05)' : 'white',
+              backgroundColor: isDragging ? 'rgba(37, 99, 235, 0.05)' : 'var(--bg-card)',
               cursor: 'pointer',
-              boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.05)',
               transition: 'all 0.2s ease'
             }}
             onDragOver={onDragOver}
@@ -134,17 +133,17 @@ const UploadPage: React.FC = () => {
           {/* 1-CLICK SAMPLE DEMO BUTTONS */}
           <div style={{ marginTop: '1.5rem', padding: '1rem 1.25rem', borderRadius: 'var(--radius-lg)', backgroundColor: 'var(--bg-panel)', border: '1px solid var(--border)', textAlign: 'center' }}>
             <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', display: 'block', marginBottom: '0.65rem' }}>
-              ⚡ Don't have a document ready? Try a sample document in 1 click:
+              Don't have a document ready? Try a sample document in 1 click:
             </span>
             <div style={{ display: 'flex', justifyContent: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-              <button onClick={() => handleSampleClick('report')} className="btn btn-secondary" style={{ fontSize: '0.85rem', gap: '0.4rem', backgroundColor: 'white' }}>
-                <FileText size={15} color="var(--accent)" /> Sample Project Report
+              <button onClick={() => handleSampleClick('report')} className="btn btn-secondary" style={{ fontSize: '0.85rem', gap: '0.4rem' }}>
+                <FileText size={15} color="var(--text-muted)" /> Sample Project Report
               </button>
-              <button onClick={() => handleSampleClick('proposal')} className="btn btn-secondary" style={{ fontSize: '0.85rem', gap: '0.4rem', backgroundColor: 'white' }}>
-                <FileText size={15} color="#059669" /> Sample Business Proposal
+              <button onClick={() => handleSampleClick('proposal')} className="btn btn-secondary" style={{ fontSize: '0.85rem', gap: '0.4rem' }}>
+                <FileText size={15} color="var(--text-muted)" /> Sample Business Proposal
               </button>
-              <button onClick={() => handleSampleClick('academic')} className="btn btn-secondary" style={{ fontSize: '0.85rem', gap: '0.4rem', backgroundColor: 'white' }}>
-                <FileText size={15} color="#7C3AED" /> Sample Academic Paper
+              <button onClick={() => handleSampleClick('academic')} className="btn btn-secondary" style={{ fontSize: '0.85rem', gap: '0.4rem' }}>
+                <FileText size={15} color="var(--text-muted)" /> Sample Academic Paper
               </button>
             </div>
           </div>

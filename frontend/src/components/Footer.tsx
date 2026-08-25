@@ -7,7 +7,7 @@ export const Footer: React.FC = () => {
   return (
     <footer
       style={{
-        backgroundColor: 'white',
+        backgroundColor: 'var(--bg-panel)',
         borderTop: '1px solid var(--border)',
         padding: '3rem 2rem 2rem',
         marginTop: 'auto',
@@ -73,7 +73,7 @@ export const Footer: React.FC = () => {
             Developer
           </h4>
           <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)', margin: '0 0 0.85rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-            Crafted with <Heart size={14} color="var(--accent)" fill="var(--accent)" /> by <strong>Keval Bambhaniya</strong>
+            Crafted with <Heart size={14} color="var(--error)" fill="var(--error)" /> by <strong>Keval Bambhaniya</strong>
           </p>
 
           <a

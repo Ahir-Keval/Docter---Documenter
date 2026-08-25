@@ -50,8 +50,8 @@ const LoginPage: React.FC = () => {
           <div style={{
             display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
             width: 56, height: 56, borderRadius: '14px',
-            background: 'linear-gradient(135deg, var(--primary), var(--accent))',
-            marginBottom: '1rem', boxShadow: '0 8px 24px rgba(99,102,241,0.35)',
+            background: 'var(--primary)',
+            marginBottom: '1rem', boxShadow: 'var(--shadow-md)',
           }}>
             <LogIn size={28} color="white" />
           </div>
