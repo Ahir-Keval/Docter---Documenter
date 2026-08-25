@@ -5,6 +5,7 @@ import { apiClient } from '../api/client';
 import { Download, ChevronLeft, ChevronRight, FileBarChart2, Maximize2, X, Columns, Sparkles, FileText, Palette, Check, RefreshCw, MessageSquare, Layout, ChevronDown } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChatDrawer } from '../components/ChatDrawer';
+import './PreviewPage.css';
 
 type ViewMode = 'split' | 'formatted' | 'original';
 
@@ -333,15 +334,7 @@ const PreviewPage: React.FC = () => {
 
           <button
             onClick={() => setIsChatOpen(true)}
-            style={{
-              display: 'flex', alignItems: 'center', gap: '0.6rem', width: '100%',
-              padding: '0.65rem 0.85rem', borderRadius: '8px', border: '1px solid var(--border)',
-              backgroundColor: 'white', color: 'var(--accent)', fontWeight: 600, fontSize: '0.85rem',
-              cursor: 'pointer', transition: 'all 0.15s ease', marginBottom: '0.45rem',
-              boxShadow: 'var(--shadow-sm)', textAlign: 'left'
-            }}
-            onMouseEnter={(e) => { e.currentTarget.style.borderColor = 'var(--accent)'; e.currentTarget.style.backgroundColor = '#EFF6FF'; }}
-            onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'var(--border)'; e.currentTarget.style.backgroundColor = 'white'; }}
+            className="preview-sidebar-btn btn-blue"
           >
             <MessageSquare size={16} color="var(--accent)" />
             <span>Ask Docter AI</span>
@@ -349,15 +342,7 @@ const PreviewPage: React.FC = () => {
 
           <button
             onClick={() => setShowRewriterModal(true)}
-            style={{
-              display: 'flex', alignItems: 'center', gap: '0.6rem', width: '100%',
-              padding: '0.65rem 0.85rem', borderRadius: '8px', border: '1px solid var(--border)',
-              backgroundColor: 'white', color: '#7C3AED', fontWeight: 600, fontSize: '0.85rem',
-              cursor: 'pointer', transition: 'all 0.15s ease', marginBottom: '0.45rem',
-              boxShadow: 'var(--shadow-sm)', textAlign: 'left'
-            }}
-            onMouseEnter={(e) => { e.currentTarget.style.borderColor = '#7C3AED'; e.currentTarget.style.backgroundColor = '#F5F3FF'; }}
-            onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'var(--border)'; e.currentTarget.style.backgroundColor = 'white'; }}
+            className="preview-sidebar-btn btn-purple"
           >
             <Sparkles size={16} color="#7C3AED" />
             <span>AI Rewriter</span>
@@ -365,15 +350,7 @@ const PreviewPage: React.FC = () => {
 
           <button
             onClick={handleOpenLayoutInspector}
-            style={{
-              display: 'flex', alignItems: 'center', gap: '0.6rem', width: '100%',
-              padding: '0.65rem 0.85rem', borderRadius: '8px', border: '1px solid var(--border)',
-              backgroundColor: 'white', color: '#059669', fontWeight: 600, fontSize: '0.85rem',
-              cursor: 'pointer', transition: 'all 0.15s ease', marginBottom: '0.45rem',
-              boxShadow: 'var(--shadow-sm)', textAlign: 'left'
-            }}
-            onMouseEnter={(e) => { e.currentTarget.style.borderColor = '#059669'; e.currentTarget.style.backgroundColor = '#ECFDF5'; }}
-            onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'var(--border)'; e.currentTarget.style.backgroundColor = 'white'; }}
+            className="preview-sidebar-btn btn-green"
           >
             <Layout size={16} color="#059669" />
             <span>Page Break Inspector</span>
@@ -388,17 +365,9 @@ const PreviewPage: React.FC = () => {
 
           <button
             onClick={() => setShowCustomizer(!showCustomizer)}
-            style={{
-              display: 'flex', alignItems: 'center', gap: '0.6rem', width: '100%',
-              padding: '0.65rem 0.85rem', borderRadius: '8px',
-              border: showCustomizer ? '1px solid #D97706' : '1px solid var(--border)',
-              backgroundColor: showCustomizer ? '#FEF3C7' : 'white',
-              color: '#B45309', fontWeight: 600, fontSize: '0.85rem',
-              cursor: 'pointer', transition: 'all 0.15s ease', marginBottom: '0.45rem',
-              boxShadow: 'var(--shadow-sm)', textAlign: 'left'
-            }}
+            className={`preview-sidebar-btn btn-orange ${showCustomizer ? 'open' : 'closed'}`}
           >
-            <Palette size={16} color="#D97706" />
+            <Palette size={16} color="var(--warning)" />
             <span>Customize Style & Fonts</span>
             <ChevronDown size={13} style={{ marginLeft: 'auto', transform: showCustomizer ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s ease' }} />
           </button>
@@ -560,17 +529,9 @@ const PreviewPage: React.FC = () => {
 
           <button
             onClick={() => navigate('/report')}
-            style={{
-              display: 'flex', alignItems: 'center', gap: '0.6rem', width: '100%',
-              padding: '0.65rem 0.85rem', borderRadius: '8px', border: '1px solid var(--border)',
-              backgroundColor: 'white', color: '#2563EB', fontWeight: 600, fontSize: '0.85rem',
-              cursor: 'pointer', transition: 'all 0.15s ease', marginBottom: '0.45rem',
-              boxShadow: 'var(--shadow-sm)', textAlign: 'left'
-            }}
-            onMouseEnter={(e) => { e.currentTarget.style.borderColor = '#2563EB'; e.currentTarget.style.backgroundColor = '#EFF6FF'; }}
-            onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'var(--border)'; e.currentTarget.style.backgroundColor = 'white'; }}
+            className="preview-sidebar-btn btn-blue"
           >
-            <FileBarChart2 size={16} color="#2563EB" />
+            <FileBarChart2 size={16} color="var(--accent)" />
             <span>Summary Report</span>
           </button>
         </div>
@@ -677,29 +638,17 @@ const PreviewPage: React.FC = () => {
               >
                 <button
                   onClick={() => { handleDownload(); setIsDownloadOpen(false); }}
-                  style={{
-                    display: 'flex', alignItems: 'center', gap: '0.55rem', width: '100%',
-                    padding: '0.65rem 0.8rem', borderRadius: '6px', border: 'none',
-                    backgroundColor: 'transparent', color: 'var(--primary)', fontSize: '0.85rem',
-                    fontWeight: 600, cursor: 'pointer', textAlign: 'left', transition: 'all 0.15s ease'
-                  }}
-                  onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--bg-panel)'}
-                  onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                  className="preview-sidebar-btn btn-download-word"
+                  style={{ marginBottom: 0, border: 'none', boxShadow: 'none' }}
                 >
                   <FileText size={16} color="var(--accent)" /> Download Word (.docx)
                 </button>
                 <button
                   onClick={() => { handleDownloadPdf(); setIsDownloadOpen(false); }}
-                  style={{
-                    display: 'flex', alignItems: 'center', gap: '0.55rem', width: '100%',
-                    padding: '0.65rem 0.8rem', borderRadius: '6px', border: 'none',
-                    backgroundColor: 'transparent', color: '#DC2626', fontSize: '0.85rem',
-                    fontWeight: 600, cursor: 'pointer', textAlign: 'left', transition: 'all 0.15s ease'
-                  }}
-                  onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#FEE2E2'}
-                  onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                  className="preview-sidebar-btn btn-download-pdf"
+                  style={{ marginBottom: 0, border: 'none', boxShadow: 'none' }}
                 >
-                  <Download size={16} color="#DC2626" /> Download PDF (.pdf)
+                  <Download size={16} color="var(--error)" /> Download PDF (.pdf)
                 </button>
               </div>
             )}

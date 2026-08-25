@@ -1,0 +1,37 @@
+.preview-sidebar-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.65rem 0.85rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background-color: var(--bg-card);
+  font-weight: 600;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  margin-bottom: 0.45rem;
+  box-shadow: var(--shadow-sm);
+  text-align: left;
+}
+
+.preview-sidebar-btn.btn-blue { color: var(--accent); }
+.preview-sidebar-btn.btn-blue:hover { border-color: var(--accent); background-color: var(--accent-subtle); }
+
+.preview-sidebar-btn.btn-purple { color: #7C3AED; }
+.preview-sidebar-btn.btn-purple:hover { border-color: #7C3AED; background-color: rgba(124, 58, 237, 0.1); }
+
+.preview-sidebar-btn.btn-green { color: var(--success); }
+.preview-sidebar-btn.btn-green:hover { border-color: var(--success); background-color: rgba(22, 163, 74, 0.1); }
+
+.preview-sidebar-btn.btn-orange { color: var(--warning); border-color: var(--warning); background-color: rgba(217, 119, 6, 0.1); }
+.preview-sidebar-btn.btn-orange:hover { background-color: rgba(217, 119, 6, 0.15); }
+.preview-sidebar-btn.btn-orange.closed { border-color: var(--border); background-color: var(--bg-card); }
+.preview-sidebar-btn.btn-orange.closed:hover { border-color: var(--warning); }
+
+.preview-sidebar-btn.btn-download-word { color: var(--primary); }
+.preview-sidebar-btn.btn-download-word:hover { background-color: var(--bg-panel); }
+
+.preview-sidebar-btn.btn-download-pdf { color: var(--error); }
+.preview-sidebar-btn.btn-download-pdf:hover { background-color: rgba(220, 38, 38, 0.1); }

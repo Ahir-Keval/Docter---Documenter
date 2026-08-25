@@ -143,6 +143,7 @@ const TemplatePage: React.FC = () => {
                 transition={{ delay: idx * 0.06 }}
                 onClick={() => tmpl.available && setTemplate(tmpl.id)}
                 className="card"
+                title={!tmpl.available ? "This template is currently under development and will be available in a future update." : undefined}
                 style={{
                   position: 'relative',
                   cursor: tmpl.available ? 'pointer' : 'not-allowed',
