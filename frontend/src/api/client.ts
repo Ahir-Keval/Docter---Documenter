@@ -167,17 +167,22 @@ export const apiClient = {
     await apiFetch(`${API_BASE}/auth/logout`, { method: 'POST' });
   },
 
-  async getMe(): Promise<CurrentUser | null> {
+  async getMe(): Promise<CurrentUser | null | undefined> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 6000);
     try {
-      const res = await apiFetch(`${API_BASE}/auth/me`);
-      if (!res.ok) return null;
+      const res = await apiFetch(`${API_BASE}/auth/me`, { signal: controller.signal });
+      if (res.status === 401 || res.status === 403) return null;
+      if (!res.ok) return undefined;
       const data = await parseJsonResponse(res);
       if (data.avatar_url && data.avatar_url.startsWith('/')) {
         data.avatar_url = `${API_BASE}${data.avatar_url}`;
       }
       return data;
     } catch {
-      return null;
+      return undefined;
+    } finally {
+      clearTimeout(timer);
     }
   },
 
