@@ -1,20 +1,56 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 
 interface DocTerLogoProps {
   size?: 'sm' | 'md' | 'lg';
+  onEasterEggTrigger?: () => void;
 }
 
-export const DocTerLogo: React.FC<DocTerLogoProps> = ({ size = 'md' }) => {
+export const DocTerLogo: React.FC<DocTerLogoProps> = ({ size = 'md', onEasterEggTrigger }) => {
   const [isHovered, setIsHovered] = useState(false);
+  const [clickCount, setClickCount] = useState(0);
+  const resetTimerRef = useRef<number | null>(null);
 
   const fontSize = size === 'lg' ? '1.75rem' : size === 'sm' ? '1.1rem' : '1.35rem';
   const markSize = size === 'lg' ? 34 : size === 'sm' ? 22 : 28;
+
+  // Progressive scale animation on each click (1 -> 5)
+  const clickScales = [1, 1.05, 1.11, 1.18, 1.26];
+  const currentScale = clickCount > 0 ? clickScales[Math.min(clickCount, 4)] : isHovered ? 1.02 : 1;
+
+  const handleClick = (e: React.MouseEvent) => {
+    if (!onEasterEggTrigger) return;
+
+    if (resetTimerRef.current) {
+      window.clearTimeout(resetTimerRef.current);
+    }
+
+    const next = clickCount + 1;
+    if (next >= 5) {
+      e.preventDefault();
+      setClickCount(0);
+      onEasterEggTrigger();
+      return;
+    }
+
+    // Keep user on current page while tapping out the 5-click combo after click 1
+    if (next > 1) {
+      e.preventDefault();
+    }
+
+    setClickCount(next);
+    resetTimerRef.current = window.setTimeout(() => {
+      setClickCount(0);
+    }, 2200);
+  };
 
   return (
     <motion.div
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
+      onClick={handleClick}
+      animate={{ scale: currentScale }}
+      transition={{ type: 'spring', stiffness: 450, damping: 18 }}
       style={{
         display: 'inline-flex',
         alignItems: 'center',
@@ -22,6 +58,7 @@ export const DocTerLogo: React.FC<DocTerLogoProps> = ({ size = 'md' }) => {
         cursor: 'pointer',
         userSelect: 'none',
         color: 'var(--primary)',
+        transformOrigin: 'left center',
       }}
     >
       {/* Custom Editorial Folio & Aligning Typeset Mark */}

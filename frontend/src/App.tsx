@@ -16,6 +16,7 @@ import RegisterPage from './pages/RegisterPage';
 import { ProfilePage } from './pages/ProfilePage';
 import ProtectedRoute from './components/ProtectedRoute';
 import { DocTerLogo } from './components/DocTerLogo';
+import { DraftTossModal } from './components/DraftTossModal';
 import { Footer } from './components/Footer';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Settings as SettingsIcon, History, Info, Files, LogOut, User, Menu, X, Sun, Moon } from 'lucide-react';
@@ -26,6 +27,7 @@ function Header() {
   const { currentUser, logoutUser, darkMode, toggleDarkMode } = useAppStore();
   const navigate = useNavigate();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isDraftTossOpen, setIsDraftTossOpen] = useState(false);
 
   const handleLogout = async () => {
     try {
@@ -56,7 +58,7 @@ function Header() {
             onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} 
             style={{ textDecoration: 'none', color: 'inherit' }}
           >
-            <DocTerLogo size="md" />
+            <DocTerLogo size="md" onEasterEggTrigger={() => setIsDraftTossOpen(true)} />
           </Link>
 
           {currentUser && (
@@ -280,6 +282,8 @@ function Header() {
           </div>
         )}
       </AnimatePresence>
+
+      <DraftTossModal isOpen={isDraftTossOpen} onClose={() => setIsDraftTossOpen(false)} />
     </header>
   );
 }
