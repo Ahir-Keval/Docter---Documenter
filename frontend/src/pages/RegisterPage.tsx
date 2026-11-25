@@ -93,10 +93,10 @@ const RegisterPage: React.FC = () => {
           <div style={{
             display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
             width: 56, height: 56, borderRadius: '14px',
-            background: 'linear-gradient(135deg, #059669, #0EA5E9)',
-            marginBottom: '1rem', boxShadow: '0 8px 24px rgba(5,150,105,0.35)',
+            backgroundColor: 'var(--primary)',
+            marginBottom: '1rem', boxShadow: 'var(--shadow-md)',
           }}>
-            <UserPlus size={28} color="white" />
+            <UserPlus size={28} color="var(--bg-card)" />
           </div>
           <h1 style={{ margin: 0, fontSize: '1.75rem', fontWeight: 800, letterSpacing: '-0.03em' }}>
             Create an account
@@ -197,7 +197,7 @@ const RegisterPage: React.FC = () => {
               </label>
               <div style={{ position: 'relative' }}>
                 {confirm && confirm === password
-                  ? <CheckCircle2 size={16} style={{ position: 'absolute', left: '0.875rem', top: '50%', transform: 'translateY(-50%)', color: '#059669' }} />
+                  ? <CheckCircle2 size={16} style={{ position: 'absolute', left: '0.875rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--success)' }} />
                   : <Lock size={16} style={{ position: 'absolute', left: '0.875rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
                 }
                 <input id="reg-confirm" type="password" required value={confirm} onChange={e => setConfirm(e.target.value)} placeholder="Repeat password"
@@ -213,7 +213,7 @@ const RegisterPage: React.FC = () => {
               type="submit"
               disabled={loading}
               className="btn btn-primary"
-              style={{ width: '100%', justifyContent: 'center', padding: '0.75rem', fontSize: '1rem', fontWeight: 700, marginTop: '0.25rem', background: 'linear-gradient(135deg, #059669, #0EA5E9)' }}
+              style={{ width: '100%', justifyContent: 'center', padding: '0.75rem', fontSize: '1rem', fontWeight: 700, marginTop: '0.25rem' }}
             >
               {loading ? 'Creating account...' : 'Create account'}
             </button>

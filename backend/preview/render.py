@@ -372,22 +372,39 @@ def render_document_preview(doc_path: str, output_dir: str, prefix: str = "forma
 
     lock_file_path = os.path.join(tempfile.gettempdir(), "soffice_global_execution.lock")
     import sys
-    with open(lock_file_path, "w") as lock_file:
-        if sys.platform != "win32":
-            import fcntl
-            fcntl.flock(lock_file, fcntl.LOCK_EX)
-        try:
-            # Re-check if another worker already generated the preview while we were waiting for the lock
-            if not force_rerender:
-                has_pngs = any(f.startswith(f"{prefix}-") and f.endswith(".png") for f in os.listdir(output_dir))
-                if has_pngs:
-                    return True
-
-            lock_acquired = _soffice_lock.acquire(timeout=15.0)
-            if not lock_acquired:
-                print("[Preview Engine] LibreOffice rendering queue full, falling back to SVG.")
+    import time
+    
+    lock_acquired = _soffice_lock.acquire(timeout=15.0)
+    if not lock_acquired:
+        print("[Preview Engine] LibreOffice rendering queue full (thread limit), falling back to SVG.")
+        return True
+    
+    try:
+        with open(lock_file_path, "w") as lock_file:
+            global_lock_acquired = True
+            if sys.platform != "win32":
+                import fcntl
+                start_wait = time.time()
+                global_lock_acquired = False
+                while time.time() - start_wait < 15.0:
+                    try:
+                        fcntl.flock(lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                        global_lock_acquired = True
+                        break
+                    except (IOError, BlockingIOError):
+                        time.sleep(0.5)
+            
+            if not global_lock_acquired:
+                print("[Preview Engine] LibreOffice rendering queue full (process limit), falling back to SVG.")
                 return True
+                
             try:
+                # Re-check if another worker already generated the preview while we were waiting for the lock
+                if not force_rerender:
+                    has_pngs = any(f.startswith(f"{prefix}-") and f.endswith(".png") for f in os.listdir(output_dir))
+                    if has_pngs:
+                        return True
+                        
                 try:
                     subprocess.run([
                         soffice_bin,
@@ -406,12 +423,12 @@ def render_document_preview(doc_path: str, output_dir: str, prefix: str = "forma
                     except Exception:
                         pass
             finally:
-                _soffice_lock.release()
-        finally:
-            if sys.platform != "win32":
-                import fcntl
-                fcntl.flock(lock_file, fcntl.LOCK_UN)
-
+                if sys.platform != "win32" and global_lock_acquired:
+                    import fcntl
+                    fcntl.flock(lock_file, fcntl.LOCK_UN)
+    finally:
+        _soffice_lock.release()
+        
     base_name = os.path.splitext(os.path.basename(doc_path))[0]
     generated_pdf = os.path.join(output_dir, f"{base_name}.pdf")
 

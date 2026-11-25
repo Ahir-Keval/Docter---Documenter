@@ -1,35 +1,43 @@
 @import url('https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=Geist+Mono:wght@400;500&display=swap');
 
 :root {
-  /* Surfaces */
-  --bg-main: #F8F7F5;
+  /* Surfaces — Archival Paper */
+  --bg-main: #F7F5F0;
   --bg-card: #FFFFFF;
-  --bg-panel: #F2F1EF;
-  --bg-raised: #EDECE9;
+  --bg-panel: #EFECE6;
+  --bg-raised: #E7E3DB;
 
-  /* Brand */
-  --primary: #18181B;
-  --primary-hover: #27272A;
-  --primary-light: #F4F4F5;
+  /* Brand — Charcoal Ink */
+  --primary: #141413;
+  --primary-hover: #292826;
+  --primary-light: #EFECE6;
 
-  /* Single accent */
-  --accent: #2563EB;
-  --accent-light: #EFF6FF;
-  --accent-subtle: rgba(37, 99, 235, 0.08);
+  /* Primary Editorial Accent — Prussian Ink */
+  --accent: #1E3A5F;
+  --accent-hover: #172D4A;
+  --accent-light: #EEF2F6;
+  --accent-subtle: rgba(30, 58, 95, 0.08);
+
+  /* Secondary Editorial Accent — Warm Terracotta Ink */
+  --ink-warm: #9A4A24;
+  --ink-warm-subtle: rgba(154, 74, 36, 0.08);
 
   /* Text */
-  --text-main: #18181B;
-  --text-body: #3F3F46;
-  --text-muted: #71717A;
+  --text-main: #141413;
+  --text-body: #3D3B37;
+  --text-muted: #6F6C65;
 
   /* Borders */
-  --border: #E4E4E7;
-  --border-strong: #D4D4D8;
+  --border: #E2DDD4;
+  --border-strong: #CCC5B9;
   
-  /* Status Colors */
-  --success: #16A34A;
-  --warning: #D97706;
-  --error: #DC2626;
+  /* Status Colors — Desaturated Print Grade */
+  --success: #2D5A43;
+  --success-subtle: rgba(45, 90, 67, 0.09);
+  --warning: #9A5B13;
+  --warning-subtle: rgba(154, 91, 19, 0.09);
+  --error: #9B2C2C;
+  --error-subtle: rgba(155, 44, 44, 0.09);
 
   /* Typography */
   --font-sans: 'Geist', 'Inter', system-ui, -apple-system, sans-serif;
@@ -449,27 +457,38 @@ body {
   }
 }
 
-/* ── Dark Mode Theme ── */
+/* ── Dark Mode Theme — Charcoal Press ── */
 [data-theme="dark"] {
-  --bg-main: #0C0C0E;
-  --bg-card: #131316;
-  --bg-panel: #18181B;
-  --bg-raised: #1F1F23;
+  --bg-main: #111110;
+  --bg-card: #181816;
+  --bg-panel: #201F1D;
+  --bg-raised: #292825;
 
-  --primary: #FAFAFA;
+  --primary: #F5F2EB;
   --primary-hover: #FFFFFF;
-  --primary-light: #27272A;
+  --primary-light: #292825;
 
-  --accent: #3B82F6;
-  --accent-light: #1D3461;
-  --accent-subtle: rgba(59, 130, 246, 0.10);
+  --accent: #7A9CC6;
+  --accent-hover: #93B1D6;
+  --accent-light: #1E2938;
+  --accent-subtle: rgba(122, 156, 198, 0.12);
 
-  --text-main: #FAFAFA;
-  --text-body: #D4D4D8;
-  --text-muted: #71717A;
+  --ink-warm: #D48863;
+  --ink-warm-subtle: rgba(212, 136, 99, 0.12);
 
-  --border: #27272A;
-  --border-strong: #3F3F46;
+  --text-main: #F5F2EB;
+  --text-body: #D6D1C7;
+  --text-muted: #8E897F;
+
+  --border: #2B2926;
+  --border-strong: #3E3B36;
+
+  --success: #68A082;
+  --success-subtle: rgba(104, 160, 130, 0.12);
+  --warning: #D19A58;
+  --warning-subtle: rgba(209, 154, 88, 0.12);
+  --error: #D47272;
+  --error-subtle: rgba(212, 114, 114, 0.12);
 
   --shadow-sm: 0 1px 2px 0 rgba(0,0,0,0.4);
   --shadow-md: 0 2px 8px 0 rgba(0,0,0,0.5);
@@ -482,19 +501,23 @@ body {
 }
 
 [data-theme="dark"] header {
-  background-color: #111726 !important;
+  background-color: var(--bg-card) !important;
   border-bottom-color: var(--border) !important;
 }
 
+[data-theme="dark"] .btn-primary {
+  color: #141413;
+}
+
 [data-theme="dark"] .btn-secondary {
-  background-color: #1A2236;
+  background-color: var(--bg-panel);
   color: var(--text-main);
   border-color: var(--border);
 }
 
 [data-theme="dark"] .btn-secondary:hover {
-  background-color: #242F4A;
-  border-color: #3B4B6E;
+  background-color: var(--bg-raised);
+  border-color: var(--border-strong);
 }
 
 [data-theme="dark"] .card {
@@ -503,7 +526,7 @@ body {
 }
 
 [data-theme="dark"] .input {
-  background-color: #1A2236;
+  background-color: var(--bg-panel);
   color: var(--text-main);
   border-color: var(--border);
 }
@@ -517,6 +540,13 @@ body {
 }
 
 [data-theme="dark"] footer {
-  background-color: #111726 !important;
+  background-color: var(--bg-card) !important;
   border-top-color: var(--border) !important;
+}
+
+/* Editorial drafting canvas surface */
+.preview-canvas-surface {
+  background-color: var(--bg-panel);
+  background-image: radial-gradient(var(--border-strong) 1px, transparent 1px);
+  background-size: 20px 20px;
 }

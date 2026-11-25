@@ -158,8 +158,8 @@ export const InteractiveStorytelling: React.FC = () => {
       {/* MOBILE STAGE TABS BAR */}
       {isMobile && (
         <div style={{ padding: '0 1rem', marginBottom: '1.25rem' }}>
-          <div style={{ fontSize: '0.75rem', fontWeight: 800, color: 'var(--accent)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.6rem' }}>
-            ⚡ Tap Stage to Explore AI Pipeline ({activeStage}/7):
+          <div style={{ fontSize: '0.72rem', fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--accent)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.6rem' }}>
+            Pipeline Tour · Stage {activeStage}/7
           </div>
           <div style={{ display: 'flex', gap: '0.45rem', overflowX: 'auto', paddingBottom: '0.5rem', scrollbarWidth: 'none' }}>
             {PIPELINE_STAGES.map((stg) => (
@@ -168,12 +168,12 @@ export const InteractiveStorytelling: React.FC = () => {
                 onClick={() => setActiveStage(stg.id)}
                 style={{
                   padding: '0.4rem 0.8rem',
-                  borderRadius: '20px',
+                  borderRadius: '6px',
                   fontSize: '0.8rem',
                   fontWeight: 700,
-                  backgroundColor: activeStage === stg.id ? 'var(--accent)' : 'white',
+                  backgroundColor: activeStage === stg.id ? 'var(--accent)' : 'var(--bg-card)',
                   color: activeStage === stg.id ? 'white' : 'var(--primary)',
-                  border: `2px solid ${activeStage === stg.id ? 'var(--accent)' : 'transparent'}`,
+                  border: `1px solid ${activeStage === stg.id ? 'var(--accent)' : 'var(--border)'}`,
                   whiteSpace: 'nowrap',
                   cursor: 'pointer',
                   boxShadow: 'none',
@@ -193,8 +193,8 @@ export const InteractiveStorytelling: React.FC = () => {
         {/* LEFT STAGE CONTENT PANEL */}
         <div style={{ flex: 1, maxWidth: '540px', zIndex: 20 }}>
           
-          <div style={{ fontSize: '0.8rem', fontWeight: 700, padding: '0.35rem 0.9rem', borderRadius: '20px', backgroundColor: 'rgba(59,130,246,0.1)', color: 'var(--accent)', display: 'inline-flex', alignItems: 'center', gap: '0.4rem', marginBottom: '1.25rem', letterSpacing: '0.08em' }}>
-            <Sparkles size={13} /> INTERACTIVE PIPELINE TOUR • STAGE {activeStage} OF 7
+          <div style={{ fontSize: '0.74rem', fontFamily: 'var(--font-mono)', fontWeight: 600, padding: '0.35rem 0.85rem', borderRadius: '4px', backgroundColor: 'var(--accent-subtle)', color: 'var(--accent)', border: '1px solid var(--border)', display: 'inline-flex', alignItems: 'center', gap: '0.4rem', marginBottom: '1.25rem', letterSpacing: '0.06em' }}>
+            <Sparkles size={13} /> PIPELINE TOUR · STAGE {activeStage} OF 7
           </div>
 
           {/* STAGE 1 */}
@@ -250,21 +250,21 @@ export const InteractiveStorytelling: React.FC = () => {
           {activeStage === 3 && (
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem' }}>
-                <Cpu size={26} color="#059669" />
+                <Cpu size={26} color="var(--success)" />
                 <h2 style={{ fontSize: '2rem', fontWeight: 700, margin: 0, color: 'var(--primary)' }}>3. AI Core Vector Optimization</h2>
               </div>
               <p className="text-muted" style={{ fontSize: '1rem', lineHeight: 1.65, marginBottom: '1.25rem' }}>
-                The document sheet illuminates with an emerald green AI aura as FastEmbed converts text chunks for Pinecone vector storage and Groq Llama 3.3 real-time Q&A integration.
+                The document sheet is indexed as FastEmbed converts text chunks for Pinecone vector storage and Groq Llama 3.3 real-time Q&A integration.
               </p>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.75rem' }}>
                 {['Typography', 'Alignment', 'Margins', 'Spacing', 'Tables', 'Lists'].map((feat, idx) => (
                   <div
                     key={idx}
                     style={{
-                      padding: '0.65rem', borderRadius: '8px', textAlign: 'center',
-                      backgroundColor: idx <= aiIconProgress ? '#D1FAE5' : 'var(--bg-panel)',
-                      border: idx <= aiIconProgress ? '1px solid #10B981' : '1px solid var(--border)',
-                      color: idx <= aiIconProgress ? '#047857' : 'var(--text-muted)',
+                      padding: '0.65rem', borderRadius: '6px', textAlign: 'center',
+                      backgroundColor: idx <= aiIconProgress ? 'var(--success-subtle)' : 'var(--bg-panel)',
+                      border: idx <= aiIconProgress ? '1px solid var(--success)' : '1px solid var(--border)',
+                      color: idx <= aiIconProgress ? 'var(--success)' : 'var(--text-muted)',
                       fontWeight: 600, fontSize: '0.85rem'
                     }}
                   >
@@ -279,13 +279,13 @@ export const InteractiveStorytelling: React.FC = () => {
           {activeStage === 4 && (
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem' }}>
-                <Layout size={26} color="#7C3AED" />
+                <Layout size={26} color="var(--accent)" />
                 <h2 style={{ fontSize: '2rem', fontWeight: 700, margin: 0, color: 'var(--primary)' }}>4. Proportional Grid & Margin Guides</h2>
               </div>
               <p className="text-muted" style={{ fontSize: '1rem', lineHeight: 1.65, marginBottom: '1.25rem' }}>
-                Blue 1.0-inch margin guide boundaries and horizontal baseline rulers snap onto the page perimeter, preventing text overflowing and enforcing uniform paragraph padding.
+                1.0-inch margin guide boundaries and horizontal baseline rulers snap onto the page perimeter, preventing text overflowing and enforcing uniform paragraph padding.
               </p>
-              <div style={{ backgroundColor: 'var(--bg-panel)', padding: '0.85rem 1.1rem', borderRadius: '8px', border: '1px solid var(--border)', fontSize: '0.88rem', color: 'var(--primary)' }}>
+              <div style={{ backgroundColor: 'var(--bg-panel)', padding: '0.85rem 1.1rem', borderRadius: '6px', border: '1px solid var(--border)', fontSize: '0.88rem', color: 'var(--primary)' }}>
                 <strong>Enforced Bounds:</strong> Top/Bottom 1.0", Left/Right 1.0", Line Height 1.15x.
               </div>
             </div>
@@ -295,17 +295,17 @@ export const InteractiveStorytelling: React.FC = () => {
           {activeStage === 5 && (
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem' }}>
-                <Split size={26} color="#D97706" />
+                <Split size={26} color="var(--ink-warm)" />
                 <h2 style={{ fontSize: '2rem', fontWeight: 700, margin: 0, color: 'var(--primary)' }}>5. Corporate Navy Typography Styling</h2>
               </div>
               <p className="text-muted" style={{ fontSize: '1rem', lineHeight: 1.65, marginBottom: '1.25rem' }}>
                 The title heading transforms into bold <strong>Corporate Navy Blue</strong> (<code>#1E3A8A</code>), body text normalizes to clean Calibri 11pt, and raw asterisks are replaced with native round bullet points (<code>•</code>).
               </p>
               <div style={{ display: 'flex', gap: '0.5rem' }}>
-                <span style={{ fontSize: '0.82rem', padding: '0.25rem 0.65rem', borderRadius: '4px', backgroundColor: '#EFF6FF', color: '#1E3A8A', fontWeight: 700 }}>
+                <span style={{ fontSize: '0.82rem', padding: '0.25rem 0.65rem', borderRadius: '4px', backgroundColor: 'var(--accent-subtle)', color: 'var(--accent)', fontWeight: 700, border: '1px solid var(--border)' }}>
                   Calibri 11pt Body
                 </span>
-                <span style={{ fontSize: '0.82rem', padding: '0.25rem 0.65rem', borderRadius: '4px', backgroundColor: '#D1FAE5', color: '#047857', fontWeight: 700 }}>
+                <span style={{ fontSize: '0.82rem', padding: '0.25rem 0.65rem', borderRadius: '4px', backgroundColor: 'var(--success-subtle)', color: 'var(--success)', fontWeight: 700, border: '1px solid var(--border)' }}>
                   Native List Indents
                 </span>
               </div>
@@ -316,7 +316,7 @@ export const InteractiveStorytelling: React.FC = () => {
           {activeStage === 6 && (
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem' }}>
-                <ShieldCheck size={26} color="#059669" />
+                <ShieldCheck size={26} color="var(--success)" />
                 <h2 style={{ fontSize: '2rem', fontWeight: 700, margin: 0, color: 'var(--primary)' }}>6. Enterprise Compliance & Quality Audit</h2>
               </div>
               <p className="text-muted" style={{ fontSize: '0.95rem', lineHeight: 1.6, marginBottom: '1rem' }}>
@@ -364,12 +364,10 @@ export const InteractiveStorytelling: React.FC = () => {
               width: '360px',
               height: '480px',
               backgroundColor: '#FFFFFF',
-              borderRadius: '12px',
-              boxShadow: activeStage === 3 
-                ? '0 0 35px rgba(16, 185, 129, 0.35), 0 20px 45px -10px rgba(0,0,0,0.15)'
-                : (activeStage >= 6 ? '0 0 35px rgba(59, 130, 246, 0.3), 0 20px 45px -10px rgba(0,0,0,0.15)' : '0 20px 45px -10px rgba(0,0,0,0.15), 0 0 0 1px var(--border)'),
+              borderRadius: '8px',
+              boxShadow: '0 20px 45px -12px rgba(20,20,19,0.14), 0 0 0 1px var(--border-strong)',
               padding: activeStage >= 4 ? '2rem' : '1.5rem',
-              color: '#0F172A',
+              color: '#141413',
               fontFamily: activeStage >= 5 ? 'Calibri, sans-serif' : '"Times New Roman", Times, serif',
               willChange: 'transform, clip-path',
               overflow: 'hidden',
@@ -380,31 +378,36 @@ export const InteractiveStorytelling: React.FC = () => {
             {/* STAGE 4: PROPORTIONAL GRID MARGIN GUIDES OVERLAY */}
             {activeStage === 4 && (
               <>
-                <div style={{ position: 'absolute', top: 0, bottom: 0, left: '2rem', width: '1px', borderLeft: '1px dashed #3B82F6', zIndex: 30 }} />
-                <div style={{ position: 'absolute', top: 0, bottom: 0, right: '2rem', width: '1px', borderRight: '1px dashed #3B82F6', zIndex: 30 }} />
-                <div style={{ position: 'absolute', top: '2rem', left: 0, right: 0, height: '1px', borderTop: '1px dashed #3B82F6', zIndex: 30 }} />
-                <div style={{ position: 'absolute', bottom: '2rem', left: 0, right: 0, height: '1px', borderBottom: '1px dashed #3B82F6', zIndex: 30 }} />
-                <div style={{ position: 'absolute', top: '0.4rem', right: '0.6rem', fontSize: '0.65rem', fontWeight: 700, color: '#3B82F6', backgroundColor: '#EFF6FF', padding: '0.1rem 0.4rem', borderRadius: '3px', zIndex: 35 }}>
-                  Margin: 1.0 in
+                <div style={{ position: 'absolute', top: 0, bottom: 0, left: '2rem', width: '1px', borderLeft: '1px dashed var(--accent)', zIndex: 30 }} />
+                <div style={{ position: 'absolute', top: 0, bottom: 0, right: '2rem', width: '1px', borderRight: '1px dashed var(--accent)', zIndex: 30 }} />
+                <div style={{ position: 'absolute', top: '2rem', left: 0, right: 0, height: '1px', borderTop: '1px dashed var(--accent)', zIndex: 30 }} />
+                <div style={{ position: 'absolute', bottom: '2rem', left: 0, right: 0, height: '1px', borderBottom: '1px dashed var(--accent)', zIndex: 30 }} />
+                <div style={{ position: 'absolute', top: '0.45rem', right: '0.6rem', fontSize: '0.65rem', fontFamily: 'var(--font-mono)', fontWeight: 600, color: 'var(--accent)', backgroundColor: 'var(--accent-light)', border: '1px solid var(--border)', padding: '0.1rem 0.4rem', borderRadius: '3px', zIndex: 35 }}>
+                  MARGIN: 1.0 IN
                 </div>
               </>
             )}
 
-            {/* STAGE 2: FULL-DOCUMENT LASER BEAM SCANNING SWEEP */}
+            {/* STAGE 2: PRECISION DRAFTING RULER SCANLINE */}
             {activeStage === 2 && (
               <div
                 ref={scannerBeamRef}
                 style={{
-                  position: 'absolute', left: 0, right: 0, height: '4px',
-                  backgroundColor: '#3B82F6', boxShadow: '0 0 15px #3B82F6, 0 0 30px #3B82F6',
+                  position: 'absolute', left: 0, right: 0, height: '2px',
+                  backgroundColor: 'var(--ink-warm)',
+                  boxShadow: '0 2px 8px rgba(154, 74, 36, 0.25)',
                   zIndex: 40
                 }}
-              />
+              >
+                <span style={{ position: 'absolute', right: '0.5rem', top: '-16px', fontSize: '0.6rem', fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--ink-warm)', letterSpacing: '0.06em' }}>
+                  SCAN {scanProgressPct}%
+                </span>
+              </div>
             )}
 
             {/* DOCUMENT HEADER / TITLE STAGE EVOLUTION */}
             <div style={{
-              borderBottom: activeStage >= 5 ? '2px solid #E2E8F0' : '1px solid #CBD5E1',
+              borderBottom: activeStage >= 5 ? '2px solid #E2DDD4' : '1px solid #CCC5B9',
               paddingBottom: '0.65rem',
               marginBottom: '0.85rem',
               display: 'flex', justifyContent: 'space-between', alignItems: 'center'
@@ -412,24 +415,24 @@ export const InteractiveStorytelling: React.FC = () => {
               <div>
                 <div style={{
                   fontSize: '0.72rem', fontWeight: 700,
-                  color: activeStage >= 5 ? '#1E3A8A' : '#64748B',
+                  color: activeStage >= 5 ? '#1E3A5F' : '#6F6C65',
                   textTransform: activeStage >= 5 ? 'uppercase' : 'lowercase',
                   letterSpacing: activeStage >= 5 ? '0.05em' : 'normal'
                 }}>
                   {activeStage < 5 ? 'what is docter?' : 'WHAT IS DOCTER?'}
                 </div>
-                <div style={{ fontSize: '0.85rem', fontWeight: activeStage >= 5 ? 700 : 400, color: activeStage >= 5 ? '#1E293B' : '#475569' }}>
+                <div style={{ fontSize: '0.85rem', fontWeight: activeStage >= 5 ? 700 : 400, color: activeStage >= 5 ? '#141413' : '#3D3B37' }}>
                   1. AI Document Formatter & Studio
                 </div>
               </div>
-              <FileText size={18} color={activeStage >= 5 ? '#059669' : '#94A3B8'} />
+              <FileText size={18} color={activeStage >= 5 ? '#2D5A43' : '#8E897F'} />
             </div>
 
             {/* STAGE 1 & 2: UNPARSED MESSY PARAGRAPH */}
             {activeStage <= 2 && (
-              <div style={{ fontSize: '0.78rem', color: '#64748B', lineHeight: 1.9, marginBottom: '0.85rem', position: 'relative' }}>
-                <span style={{ backgroundColor: '#FEE2E2', color: '#DC2626', padding: '0.1rem 0.3rem', borderRadius: '3px', fontSize: '0.68rem', fontWeight: 600, marginRight: '0.3rem' }}>
-                  ! Bad Spacing
+              <div style={{ fontSize: '0.78rem', color: '#6F6C65', lineHeight: 1.9, marginBottom: '0.85rem', position: 'relative' }}>
+                <span style={{ backgroundColor: 'rgba(155, 44, 44, 0.09)', color: '#9B2C2C', padding: '0.1rem 0.35rem', borderRadius: '3px', fontSize: '0.68rem', fontFamily: 'var(--font-mono)', fontWeight: 600, marginRight: '0.3rem' }}>
+                  ! SPACING
                 </span>
                 Docter   is an  AI  powered  document   formatter  that   turns messy   Word   files   into   publication  ready  masterpieces.
               </div>
@@ -437,36 +440,36 @@ export const InteractiveStorytelling: React.FC = () => {
 
             {/* STAGE 3, 4, 5, 6, 7: CLEANED "WHAT IS DOCTER" PARAGRAPH */}
             {activeStage >= 3 && (
-              <div style={{ fontSize: '0.8rem', color: '#334155', lineHeight: activeStage >= 5 ? 1.5 : 1.7, marginBottom: '0.85rem', transition: 'all 0.3s ease' }}>
+              <div style={{ fontSize: '0.8rem', color: '#3D3B37', lineHeight: activeStage >= 5 ? 1.5 : 1.7, marginBottom: '0.85rem', transition: 'all 0.3s ease' }}>
                 Docter is an AI-powered document formatter that turns messy Word files into publication-ready masterpieces with 60/40 typography and streaming Q&A.
               </div>
             )}
 
             {/* LIST ITEMS STAGE EVOLUTION */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', fontSize: '0.78rem', color: '#334155', paddingLeft: activeStage >= 4 ? '1rem' : '0', transition: 'all 0.3s ease' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', fontSize: '0.78rem', color: '#3D3B37', paddingLeft: activeStage >= 4 ? '1rem' : '0', transition: 'all 0.3s ease' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                 {activeStage >= 5 ? (
-                  <div style={{ width: '5px', height: '5px', borderRadius: '50%', backgroundColor: '#1E3A8A' }} />
+                  <div style={{ width: '5px', height: '5px', borderRadius: '50%', backgroundColor: '#1E3A5F' }} />
                 ) : (
-                  <span style={{ color: '#DC2626', fontWeight: 700 }}>* </span>
+                  <span style={{ color: '#9B2C2C', fontWeight: 700 }}>* </span>
                 )}
                 <span>What is Docter? Automated document cleaner.</span>
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                 {activeStage >= 5 ? (
-                  <div style={{ width: '5px', height: '5px', borderRadius: '50%', backgroundColor: '#1E3A8A' }} />
+                  <div style={{ width: '5px', height: '5px', borderRadius: '50%', backgroundColor: '#1E3A5F' }} />
                 ) : (
-                  <span style={{ color: '#DC2626', fontWeight: 700 }}>* </span>
+                  <span style={{ color: '#9B2C2C', fontWeight: 700 }}>* </span>
                 )}
                 <span>What does it do? Formats layout & margins.</span>
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                 {activeStage >= 5 ? (
-                  <div style={{ width: '5px', height: '5px', borderRadius: '50%', backgroundColor: '#1E3A8A' }} />
+                  <div style={{ width: '5px', height: '5px', borderRadius: '50%', backgroundColor: '#1E3A5F' }} />
                 ) : (
-                  <span style={{ color: '#DC2626', fontWeight: 700 }}>* </span>
+                  <span style={{ color: '#9B2C2C', fontWeight: 700 }}>* </span>
                 )}
                 <span>How does Q&A work? Streams AI answers via Groq.</span>
               </div>
@@ -474,11 +477,11 @@ export const InteractiveStorytelling: React.FC = () => {
 
             {/* STAGE 6: AUDIT BADGES OVERLAY */}
             {activeStage >= 6 && (
-              <div style={{ marginTop: '1rem', paddingTop: '0.65rem', borderTop: '1px dashed #CBD5E1', display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-                <div style={{ fontSize: '0.68rem', fontWeight: 700, color: '#047857', backgroundColor: '#D1FAE5', padding: '0.2rem 0.5rem', borderRadius: '4px', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+              <div style={{ marginTop: '1rem', paddingTop: '0.65rem', borderTop: '1px dashed #CCC5B9', display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                <div style={{ fontSize: '0.68rem', fontFamily: 'var(--font-mono)', fontWeight: 600, color: '#2D5A43', backgroundColor: 'rgba(45, 90, 67, 0.09)', padding: '0.2rem 0.5rem', borderRadius: '3px', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
                   <CheckCircle2 size={11} /> 60/40 Hierarchy Verified
                 </div>
-                <div style={{ fontSize: '0.68rem', fontWeight: 700, color: '#047857', backgroundColor: '#D1FAE5', padding: '0.2rem 0.5rem', borderRadius: '4px', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                <div style={{ fontSize: '0.68rem', fontFamily: 'var(--font-mono)', fontWeight: 600, color: '#2D5A43', backgroundColor: 'rgba(45, 90, 67, 0.09)', padding: '0.2rem 0.5rem', borderRadius: '3px', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
                   <CheckCircle2 size={11} /> Margin 1.0" Audit Passed
                 </div>
               </div>
@@ -487,12 +490,13 @@ export const InteractiveStorytelling: React.FC = () => {
             {/* STAGE BADGE FOOTER SEAL */}
             <div style={{
               position: 'absolute', bottom: '1rem', right: '1rem',
-              fontSize: '0.68rem', fontWeight: 700, padding: '0.25rem 0.65rem', borderRadius: '20px',
-              backgroundColor: activeStage >= 5 ? '#D1FAE5' : 'rgba(59,130,246,0.1)',
-              color: activeStage >= 5 ? '#047857' : 'var(--accent)',
+              fontSize: '0.68rem', fontFamily: 'var(--font-mono)', fontWeight: 600, padding: '0.22rem 0.6rem', borderRadius: '4px',
+              backgroundColor: activeStage >= 5 ? 'rgba(45, 90, 67, 0.09)' : 'rgba(30, 58, 95, 0.08)',
+              color: activeStage >= 5 ? '#2D5A43' : '#1E3A5F',
+              border: '1px solid #E2DDD4',
               display: 'flex', alignItems: 'center', gap: '0.3rem'
             }}>
-              {activeStage >= 5 ? <CheckCircle2 size={12} /> : <AlertTriangle size={12} />} Stage {activeStage} / 7
+              {activeStage >= 5 ? <CheckCircle2 size={11} /> : <AlertTriangle size={11} />} STAGE {activeStage}/7
             </div>
 
           </div>

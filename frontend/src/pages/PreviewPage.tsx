@@ -5,7 +5,7 @@ import { apiClient } from '../api/client';
 import { Download, ChevronLeft, ChevronRight, FileBarChart2, Maximize2, X, Columns, Sparkles, FileText, Palette, Check, RefreshCw, MessageSquare, Layout, ChevronDown } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChatDrawer } from '../components/ChatDrawer';
-import './PreviewPage.css';
+import '../components/PreviewPage.css';
 
 type ViewMode = 'split' | 'formatted' | 'original';
 
@@ -344,7 +344,7 @@ const PreviewPage: React.FC = () => {
             onClick={() => setShowRewriterModal(true)}
             className="preview-sidebar-btn btn-purple"
           >
-            <Sparkles size={16} color="#7C3AED" />
+            <Sparkles size={16} color="var(--ink-warm)" />
             <span>AI Rewriter</span>
           </button>
 
@@ -352,7 +352,7 @@ const PreviewPage: React.FC = () => {
             onClick={handleOpenLayoutInspector}
             className="preview-sidebar-btn btn-green"
           >
-            <Layout size={16} color="#059669" />
+            <Layout size={16} color="var(--success)" />
             <span>Page Break Inspector</span>
           </button>
         </div>
@@ -381,7 +381,7 @@ const PreviewPage: React.FC = () => {
                 exit={{ height: 0, opacity: 0 }}
                 style={{ overflow: 'hidden', marginBottom: '0.45rem' }}
               >
-                <div style={{ backgroundColor: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: '8px', padding: '0.9rem 0.85rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                <div style={{ backgroundColor: 'var(--bg-panel)', border: '1px solid var(--border-strong)', borderRadius: '6px', padding: '0.9rem 0.85rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
 
                   {customizing && (
                     <div style={{ fontSize: '0.75rem', color: 'var(--accent)', display: 'flex', alignItems: 'center', gap: '0.3rem', fontWeight: 600 }}>
@@ -391,9 +391,9 @@ const PreviewPage: React.FC = () => {
 
                   {/* Font Family */}
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#92400E', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.3rem' }}>🔤 Font Family</label>
+                    <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '0.3rem' }}>Font Family</label>
                     <select value={fontFamily} onChange={(e) => setFontFamily(e.target.value)}
-                      style={{ width: '100%', padding: '0.45rem 0.6rem', borderRadius: '6px', border: '1px solid #FDE68A', backgroundColor: 'white', fontSize: '0.82rem', fontWeight: 600, color: 'var(--primary)', cursor: 'pointer', outline: 'none' }}>
+                      style={{ width: '100%', padding: '0.45rem 0.6rem', borderRadius: '6px', border: '1px solid var(--border-strong)', backgroundColor: 'var(--bg-card)', fontSize: '0.82rem', fontWeight: 600, color: 'var(--primary)', cursor: 'pointer', outline: 'none' }}>
                       <option value="Calibri">Calibri (Corporate)</option>
                       <option value="Times New Roman">Times New Roman (Academic)</option>
                       <option value="Inter">Inter (Modern)</option>
@@ -411,9 +411,9 @@ const PreviewPage: React.FC = () => {
 
                   {/* Body Font Size */}
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#92400E', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.3rem' }}>🔠 Body Text Size</label>
+                    <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '0.3rem' }}>Body Text Size</label>
                     <select value={bodyFontSizePt} onChange={(e) => setBodyFontSizePt(parseFloat(e.target.value))}
-                      style={{ width: '100%', padding: '0.45rem 0.6rem', borderRadius: '6px', border: '1px solid #FDE68A', backgroundColor: 'white', fontSize: '0.82rem', fontWeight: 600, color: 'var(--primary)', cursor: 'pointer', outline: 'none' }}>
+                      style={{ width: '100%', padding: '0.45rem 0.6rem', borderRadius: '6px', border: '1px solid var(--border-strong)', backgroundColor: 'var(--bg-card)', fontSize: '0.82rem', fontWeight: 600, color: 'var(--primary)', cursor: 'pointer', outline: 'none' }}>
                       <option value={10.0}>10 pt (Compact)</option>
                       <option value={11.0}>11 pt (Standard)</option>
                       <option value={12.0}>12 pt (Academic)</option>
@@ -426,10 +426,10 @@ const PreviewPage: React.FC = () => {
 
                   {/* Heading Scale */}
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#92400E', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.3rem' }}>🏷️ Heading Scale</label>
+                    <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '0.3rem' }}>Heading Scale</label>
                     <select value={`${h1SizePt}-${h2SizePt}`}
                       onChange={(e) => { const [h1, h2] = e.target.value.split('-').map(Number); setH1SizePt(h1); setH2SizePt(h2); }}
-                      style={{ width: '100%', padding: '0.45rem 0.6rem', borderRadius: '6px', border: '1px solid #FDE68A', backgroundColor: 'white', fontSize: '0.82rem', fontWeight: 600, color: 'var(--primary)', cursor: 'pointer', outline: 'none' }}>
+                      style={{ width: '100%', padding: '0.45rem 0.6rem', borderRadius: '6px', border: '1px solid var(--border-strong)', backgroundColor: 'var(--bg-card)', fontSize: '0.82rem', fontWeight: 600, color: 'var(--primary)', cursor: 'pointer', outline: 'none' }}>
                       <option value="16-13">Standard (H1: 16pt, H2: 13pt)</option>
                       <option value="18-14">Executive (H1: 18pt, H2: 14pt)</option>
                       <option value="20-15">Impact (H1: 20pt, H2: 15pt)</option>
@@ -442,9 +442,9 @@ const PreviewPage: React.FC = () => {
 
                   {/* Line Spacing */}
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#92400E', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.3rem' }}>📏 Line Spacing</label>
+                    <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '0.3rem' }}>Line Spacing</label>
                     <select value={lineSpacing} onChange={(e) => setLineSpacing(parseFloat(e.target.value))}
-                      style={{ width: '100%', padding: '0.45rem 0.6rem', borderRadius: '6px', border: '1px solid #FDE68A', backgroundColor: 'white', fontSize: '0.82rem', fontWeight: 600, color: 'var(--primary)', cursor: 'pointer', outline: 'none' }}>
+                      style={{ width: '100%', padding: '0.45rem 0.6rem', borderRadius: '6px', border: '1px solid var(--border-strong)', backgroundColor: 'var(--bg-card)', fontSize: '0.82rem', fontWeight: 600, color: 'var(--primary)', cursor: 'pointer', outline: 'none' }}>
                       <option value={1.0}>1.0x Single</option>
                       <option value={1.15}>1.15x Compact</option>
                       <option value={1.5}>1.5x Standard</option>
@@ -457,9 +457,9 @@ const PreviewPage: React.FC = () => {
 
                   {/* Page Margins */}
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#92400E', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.3rem' }}>📐 Page Margins</label>
+                    <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '0.3rem' }}>Page Margins</label>
                     <select value={marginInches} onChange={(e) => setMarginInches(parseFloat(e.target.value))}
-                      style={{ width: '100%', padding: '0.45rem 0.6rem', borderRadius: '6px', border: '1px solid #FDE68A', backgroundColor: 'white', fontSize: '0.82rem', fontWeight: 600, color: 'var(--primary)', cursor: 'pointer', outline: 'none' }}>
+                      style={{ width: '100%', padding: '0.45rem 0.6rem', borderRadius: '6px', border: '1px solid var(--border-strong)', backgroundColor: 'var(--bg-card)', fontSize: '0.82rem', fontWeight: 600, color: 'var(--primary)', cursor: 'pointer', outline: 'none' }}>
                       <option value={1.0}>1.0 in — Standard</option>
                       <option value={0.75}>0.75 in — Narrow</option>
                       <option value={1.25}>1.25 in — Wide</option>
@@ -471,7 +471,7 @@ const PreviewPage: React.FC = () => {
 
                   {/* Accent Color */}
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#92400E', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.4rem' }}>🎨 Heading Color</label>
+                    <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '0.4rem' }}>Heading Ink</label>
                     <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', alignItems: 'center' }}>
                       {STANDARD_DOC_COLORS.map((swatch) => {
                         const isSelected = accentColor.toUpperCase() === swatch.hex.toUpperCase();
@@ -483,37 +483,39 @@ const PreviewPage: React.FC = () => {
                             style={{
                               width: '24px', height: '24px', borderRadius: '50%',
                               backgroundColor: swatch.bg,
-                              border: isSelected ? '2.5px solid white' : '1px solid rgba(0,0,0,0.15)',
+                              border: isSelected ? '2px solid var(--bg-card)' : '1px solid var(--border-strong)',
                               cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                              transition: 'transform 0.15s ease', outline: isSelected ? '2px solid #92400E' : 'none',
-                              transform: isSelected ? 'scale(1.15)' : 'scale(1)'
+                              transition: 'transform 0.15s ease', outline: isSelected ? '2px solid var(--primary)' : 'none',
+                              transform: isSelected ? 'scale(1.12)' : 'scale(1)'
                             }}
                           >
                             {isSelected && <Check size={12} color="white" />}
                           </button>
                         );
                       })}
-                      <label title="Pick Custom Color" style={{ position: 'relative', width: '24px', height: '24px', borderRadius: '50%', background: 'conic-gradient(red, yellow, green, cyan, blue, magenta, red)', border: '1px solid rgba(0,0,0,0.25)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <label title="Pick Custom Ink" style={{ position: 'relative', width: '24px', height: '24px', borderRadius: '50%', backgroundColor: 'var(--bg-card)', border: '1px dashed var(--border-strong)', color: 'var(--text-muted)', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                        +
                         <input type="color" value={`#${accentColor}`.toLowerCase()} onChange={(e) => setAccentColor(e.target.value.replace('#', ''))} style={{ opacity: 0, width: '100%', height: '100%', cursor: 'pointer', position: 'absolute', top: 0, left: 0 }} />
                       </label>
                     </div>
                   </div>
 
                   {/* Toggles */}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', paddingTop: '0.25rem', borderTop: '1px solid #FDE68A' }}>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer', color: '#92400E' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', paddingTop: '0.35rem', borderTop: '1px solid var(--border)' }}>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer', color: 'var(--text-main)' }}>
                       <input type="checkbox" checked={autoNumberHeadings} onChange={(e) => setAutoNumberHeadings(e.target.checked)} /> Auto-number Headings
                     </label>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer', color: '#92400E' }}>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer', color: 'var(--text-main)' }}>
                       <input type="checkbox" checked={addToc} onChange={(e) => setAddToc(e.target.checked)} /> Include Table of Contents
                     </label>
                     <button
                       onClick={handleApplyChanges}
                       disabled={customizing}
+                      className="btn btn-primary"
                       style={{
-                        marginTop: '0.5rem', padding: '0.6rem 0', borderRadius: '6px',
-                        backgroundColor: '#D97706', color: 'white', fontWeight: 600, fontSize: '0.8rem',
-                        cursor: customizing ? 'not-allowed' : 'pointer', border: 'none',
+                        marginTop: '0.5rem', padding: '0.55rem 0', borderRadius: '6px',
+                        fontWeight: 600, fontSize: '0.8rem',
+                        cursor: customizing ? 'not-allowed' : 'pointer',
                         display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem',
                         boxShadow: 'var(--shadow-sm)', opacity: customizing ? 0.7 : 1
                       }}
@@ -540,20 +542,20 @@ const PreviewPage: React.FC = () => {
         {docStats && (
           <div style={{ padding: '0.5rem 1rem 0.5rem' }}>
             <div style={{ fontSize: '0.7rem', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.6rem', marginTop: '0.2rem' }}>
-              📊 Document Stats
+              Document Stats
             </div>
-            <div style={{ backgroundColor: 'white', border: '1px solid var(--border)', borderRadius: '8px', padding: '0.65rem 0.5rem', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.45rem' }}>
+            <div style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: '6px', padding: '0.65rem 0.5rem', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.45rem' }}>
               {[
-                { label: 'Words', value: docStats.wordCount.toLocaleString(), emoji: '📝' },
-                { label: 'Paragraphs', value: docStats.paragraphs, emoji: '📄' },
-                { label: 'Headings', value: docStats.headings, emoji: '🏷️' },
-                { label: 'Read Time', value: `~${docStats.readingMinutes}m`, emoji: '⏱️' },
-                { label: 'Tables', value: docStats.tables, emoji: '📋' },
-                { label: 'Lists', value: docStats.lists, emoji: '🔹' },
+                { label: 'Words', value: docStats.wordCount.toLocaleString() },
+                { label: 'Paragraphs', value: docStats.paragraphs },
+                { label: 'Headings', value: docStats.headings },
+                { label: 'Read Time', value: `~${docStats.readingMinutes}m` },
+                { label: 'Tables', value: docStats.tables },
+                { label: 'Lists', value: docStats.lists },
               ].map(stat => (
-                <div key={stat.label} style={{ textAlign: 'center', padding: '0.35rem 0.2rem', borderRadius: '6px', backgroundColor: 'var(--bg-panel)' }}>
-                  <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 500 }}>{stat.emoji} {stat.label}</div>
-                  <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--primary)', marginTop: '0.1rem' }}>{stat.value}</div>
+                <div key={stat.label} style={{ textAlign: 'center', padding: '0.35rem 0.2rem', borderRadius: '4px', backgroundColor: 'var(--bg-panel)' }}>
+                  <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 500 }}>{stat.label}</div>
+                  <div style={{ fontSize: '0.9rem', fontWeight: 700, fontFamily: 'var(--font-mono)', color: 'var(--primary)', marginTop: '0.1rem' }}>{stat.value}</div>
                 </div>
               ))}
             </div>
@@ -565,17 +567,17 @@ const PreviewPage: React.FC = () => {
           <div style={{ fontSize: '0.7rem', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.6rem', marginTop: '0.4rem' }}>
             View Mode
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', backgroundColor: 'var(--bg-main)', padding: '4px', borderRadius: '10px', border: '1px solid var(--border)' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', backgroundColor: 'var(--bg-main)', padding: '4px', borderRadius: '8px', border: '1px solid var(--border)' }}>
             {([
               { mode: 'split' as ViewMode, icon: <Columns size={15} />, label: 'Side-by-Side Split', color: 'var(--accent)' },
-              { mode: 'formatted' as ViewMode, icon: <Sparkles size={15} />, label: 'Formatted (After)', color: '#059669' },
-              { mode: 'original' as ViewMode, icon: <FileText size={15} />, label: 'Original (Before)', color: '#D97706' },
+              { mode: 'formatted' as ViewMode, icon: <Sparkles size={15} />, label: 'Formatted (After)', color: 'var(--success)' },
+              { mode: 'original' as ViewMode, icon: <FileText size={15} />, label: 'Original (Before)', color: 'var(--warning)' },
             ]).map(({ mode, icon, label, color }) => (
               <button key={mode} onClick={() => setViewMode(mode)} style={{
                 display: 'flex', alignItems: 'center', gap: '0.5rem',
-                padding: '0.5rem 0.75rem', borderRadius: '7px', border: 'none',
+                padding: '0.5rem 0.75rem', borderRadius: '6px', border: 'none',
                 cursor: 'pointer', fontSize: '0.83rem', fontWeight: 600, textAlign: 'left',
-                backgroundColor: viewMode === mode ? 'white' : 'transparent',
+                backgroundColor: viewMode === mode ? 'var(--bg-card)' : 'transparent',
                 color: viewMode === mode ? color : 'var(--text-muted)',
                 boxShadow: viewMode === mode ? 'var(--shadow-sm)' : 'none',
                 transition: 'all 0.15s ease'
@@ -616,11 +618,11 @@ const PreviewPage: React.FC = () => {
               onClick={() => setIsDownloadOpen(!isDownloadOpen)}
               style={{
                 display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', width: '100%',
-                padding: '0.7rem 1rem', borderRadius: '8px', border: '1px solid var(--accent)',
-                background: 'linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%)',
+                padding: '0.7rem 1rem', borderRadius: '6px', border: '1px solid var(--accent)',
+                backgroundColor: 'var(--accent)',
                 color: 'white', fontWeight: 700, fontSize: '0.88rem',
                 cursor: 'pointer', transition: 'all 0.15s ease',
-                boxShadow: '0 3px 12px rgba(59, 130, 246, 0.35)'
+                boxShadow: 'var(--shadow-sm)'
               }}
             >
               <Download size={16} /> Download Document <ChevronDown size={13} style={{ transform: isDownloadOpen ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s ease' }} />
@@ -630,7 +632,7 @@ const PreviewPage: React.FC = () => {
               <div
                 style={{
                   position: 'absolute', bottom: '115%', left: 0, right: 0,
-                  backgroundColor: 'white', borderRadius: '8px', border: '1px solid var(--border)',
+                  backgroundColor: 'var(--bg-card)', borderRadius: '6px', border: '1px solid var(--border)',
                   boxShadow: 'var(--shadow-lg)', zIndex: 300, padding: '0.4rem',
                   display: 'flex', flexDirection: 'column', gap: '0.2rem'
                 }}
@@ -661,9 +663,8 @@ const PreviewPage: React.FC = () => {
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
 
         {/* Preview cards container */}
-        <div className="preview-cards-container" style={{
+        <div className="preview-cards-container preview-canvas-surface" style={{
           flex: 1,
-          backgroundColor: '#F1F5F9',
           padding: '1.5rem',
           overflowY: 'auto',
           display: 'flex',
@@ -676,8 +677,8 @@ const PreviewPage: React.FC = () => {
           {(viewMode === 'split' || viewMode === 'original') && (
             <div className="preview-card-panel" style={{ flex: 1, maxWidth: viewMode === 'split' ? '580px' : '800px', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
               <div style={{ width: '100%', marginBottom: '0.75rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: '0.82rem', fontWeight: 700, padding: '0.25rem 0.7rem', borderRadius: '20px', backgroundColor: '#FEF3C7', color: '#B45309', border: '1px solid #F59E0B' }}>
-                  📜 Original Draft (Page {displayedOriginalPage} of {originalTotalPages})
+                <span style={{ fontSize: '0.75rem', fontFamily: 'var(--font-mono)', fontWeight: 600, letterSpacing: '0.04em', textTransform: 'uppercase', padding: '0.25rem 0.7rem', borderRadius: '4px', backgroundColor: 'var(--bg-card)', color: 'var(--warning)', border: '1px solid var(--border-strong)' }}>
+                  ORIGINAL · P.{displayedOriginalPage}/{originalTotalPages}
                 </span>
                 {originalSrc && (
                   <button
@@ -721,8 +722,8 @@ const PreviewPage: React.FC = () => {
           {(viewMode === 'split' || viewMode === 'formatted') && (
             <div className="preview-card-panel" style={{ flex: 1, maxWidth: viewMode === 'split' ? '580px' : '800px', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
               <div style={{ width: '100%', marginBottom: '0.75rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: '0.82rem', fontWeight: 700, padding: '0.25rem 0.7rem', borderRadius: '20px', backgroundColor: '#D1FAE5', color: '#047857', border: '1px solid #10B981' }}>
-                  ✨ Formatted Result (Page {displayedFormattedPage} of {formattedTotalPages})
+                <span style={{ fontSize: '0.75rem', fontFamily: 'var(--font-mono)', fontWeight: 600, letterSpacing: '0.04em', textTransform: 'uppercase', padding: '0.25rem 0.7rem', borderRadius: '4px', backgroundColor: 'var(--bg-card)', color: 'var(--success)', border: '1px solid var(--border-strong)' }}>
+                  TYPESET · P.{displayedFormattedPage}/{formattedTotalPages}
                 </span>
                 {(formattedSrc || formattedSvgHtml) && (
                   <button
@@ -828,7 +829,7 @@ const PreviewPage: React.FC = () => {
         <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
           <div className="card" style={{ maxWidth: '540px', width: '100%', padding: '1.75rem', textAlign: 'left' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
-              <h3 style={{ margin: 0, fontSize: '1.15rem', display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#7C3AED' }}>
+              <h3 style={{ margin: 0, fontSize: '1.15rem', display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--ink-warm)' }}>
                 <Sparkles size={20} /> Whole-Document AI Tone Rewriter
               </h3>
               <button onClick={() => setShowRewriterModal(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}><X size={20} /></button>
@@ -839,30 +840,30 @@ const PreviewPage: React.FC = () => {
             <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.5rem' }}>Select Tone / Transformation:</label>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.65rem', marginBottom: '1.5rem' }}>
               {([
-                { key: 'executive' as const, emoji: '👔', label: 'Executive & Formal', desc: 'Corporate & professional tone' },
-                { key: 'simplify' as const, emoji: '💡', label: 'Simplify Jargon', desc: 'Clear for general audience' },
-                { key: 'shorten' as const, emoji: '✂️', label: 'Shorten & Concise', desc: 'Trims wordy text preserving facts' },
-                { key: 'grammar' as const, emoji: '✍️', label: 'Fix Active Voice', desc: 'Fixes passive voice & grammar' },
-              ]).map(({ key, emoji, label, desc }) => (
+                { key: 'executive' as const, label: 'Executive & Formal', desc: 'Corporate & professional tone' },
+                { key: 'simplify' as const, label: 'Simplify Jargon', desc: 'Clear for general audience' },
+                { key: 'shorten' as const, label: 'Shorten & Concise', desc: 'Trims wordy text preserving facts' },
+                { key: 'grammar' as const, label: 'Fix Active Voice', desc: 'Fixes passive voice & grammar' },
+              ]).map(({ key, label, desc }) => (
                 <button key={key} onClick={() => setRewriteMode(key)} style={{
                   padding: '0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)',
                   fontSize: '0.88rem', fontWeight: 600, cursor: 'pointer', textAlign: 'left',
-                  backgroundColor: rewriteMode === key ? '#F3E8FF' : 'var(--bg-panel)',
-                  color: rewriteMode === key ? '#7C3AED' : 'var(--primary)',
-                  borderColor: rewriteMode === key ? '#8B5CF6' : 'var(--border)',
-                  boxShadow: rewriteMode === key ? '0 0 0 1px #8B5CF6' : 'none'
+                  backgroundColor: rewriteMode === key ? 'var(--ink-warm-subtle)' : 'var(--bg-panel)',
+                  color: rewriteMode === key ? 'var(--ink-warm)' : 'var(--primary)',
+                  borderColor: rewriteMode === key ? 'var(--ink-warm)' : 'var(--border)',
+                  boxShadow: rewriteMode === key ? '0 0 0 1px var(--ink-warm)' : 'none'
                 }}>
-                  <div style={{ fontSize: '0.95rem', marginBottom: '0.2rem' }}>{emoji} {label}</div>
+                  <div style={{ fontSize: '0.95rem', marginBottom: '0.2rem' }}>{label}</div>
                   <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 400 }}>{desc}</div>
                 </button>
               ))}
             </div>
-            <div style={{ padding: '0.85rem 1rem', borderRadius: 'var(--radius-md)', backgroundColor: '#FEF3C7', border: '1px solid #FDE68A', fontSize: '0.85rem', color: '#92400E', marginBottom: '1.25rem', lineHeight: 1.4 }}>
+            <div style={{ padding: '0.85rem 1rem', borderRadius: 'var(--radius-md)', backgroundColor: 'var(--warning-subtle)', border: '1px solid var(--border-strong)', fontSize: '0.85rem', color: 'var(--warning)', marginBottom: '1.25rem', lineHeight: 1.4 }}>
               <strong>Confirmation:</strong> Are you sure you want to rewrite all body paragraphs into <strong>{rewriteMode.toUpperCase()}</strong> tone? The output preview will update live.
             </div>
             <div style={{ display: 'flex', gap: '0.75rem' }}>
               <button className="btn btn-secondary" onClick={() => setShowRewriterModal(false)} style={{ flex: 1 }}>Cancel</button>
-              <button className="btn btn-primary" disabled={isRewriting} onClick={handleWholeDocumentRewrite} style={{ flex: 1, gap: '0.5rem', backgroundColor: '#7C3AED', borderColor: '#7C3AED' }}>
+              <button className="btn btn-primary" disabled={isRewriting} onClick={handleWholeDocumentRewrite} style={{ flex: 1, gap: '0.5rem', backgroundColor: 'var(--ink-warm)', borderColor: 'var(--ink-warm)', color: 'white' }}>
                 {isRewriting ? <RefreshCw size={16} className="spin" /> : <Sparkles size={16} />}
                 {isRewriting ? 'Rewriting...' : 'Confirm & Apply Rewrite'}
               </button>
@@ -876,7 +877,7 @@ const PreviewPage: React.FC = () => {
         <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
           <div className="card" style={{ maxWidth: '500px', width: '100%', padding: '1.75rem', textAlign: 'left' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
-              <h3 style={{ margin: 0, fontSize: '1.15rem', display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#059669' }}>
+              <h3 style={{ margin: 0, fontSize: '1.15rem', display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--success)' }}>
                 <Layout size={20} /> Page Break & Widow Inspector
               </h3>
               <button onClick={() => setShowLayoutModal(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}><X size={20} /></button>
@@ -889,21 +890,21 @@ const PreviewPage: React.FC = () => {
             ) : layoutData && (
               <div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.75rem', marginBottom: '1.5rem' }}>
-                  <div style={{ padding: '0.85rem', borderRadius: 'var(--radius-md)', backgroundColor: '#EFF6FF', border: '1px solid #BFDBFE' }}>
-                    <div style={{ fontSize: '0.75rem', color: '#1D4ED8', fontWeight: 700 }}>Total Paragraphs</div>
-                    <div style={{ fontSize: '1.4rem', fontWeight: 800, color: '#1E40AF' }}>{layoutData.total_paragraphs}</div>
+                  <div style={{ padding: '0.85rem', borderRadius: 'var(--radius-md)', backgroundColor: 'var(--accent-subtle)', border: '1px solid var(--border-strong)' }}>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--accent)', fontWeight: 700 }}>Total Paragraphs</div>
+                    <div style={{ fontSize: '1.4rem', fontWeight: 800, fontFamily: 'var(--font-mono)', color: 'var(--primary)' }}>{layoutData.total_paragraphs}</div>
                   </div>
-                  <div style={{ padding: '0.85rem', borderRadius: 'var(--radius-md)', backgroundColor: '#EFF6FF', border: '1px solid #BFDBFE' }}>
-                    <div style={{ fontSize: '0.75rem', color: '#1D4ED8', fontWeight: 700 }}>Heading Count</div>
-                    <div style={{ fontSize: '1.4rem', fontWeight: 800, color: '#1E40AF' }}>{layoutData.heading_count}</div>
+                  <div style={{ padding: '0.85rem', borderRadius: 'var(--radius-md)', backgroundColor: 'var(--accent-subtle)', border: '1px solid var(--border-strong)' }}>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--accent)', fontWeight: 700 }}>Heading Count</div>
+                    <div style={{ fontSize: '1.4rem', fontWeight: 800, fontFamily: 'var(--font-mono)', color: 'var(--primary)' }}>{layoutData.heading_count}</div>
                   </div>
-                  <div style={{ padding: '0.85rem', borderRadius: 'var(--radius-md)', backgroundColor: '#FEF3C7', border: '1px solid #FDE68A' }}>
-                    <div style={{ fontSize: '0.75rem', color: '#92400E', fontWeight: 700 }}>Unprotected Headings</div>
-                    <div style={{ fontSize: '1.4rem', fontWeight: 800, color: '#B45309' }}>{layoutData.headings_without_keep_with_next}</div>
+                  <div style={{ padding: '0.85rem', borderRadius: 'var(--radius-md)', backgroundColor: 'var(--warning-subtle)', border: '1px solid var(--border-strong)' }}>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--warning)', fontWeight: 700 }}>Unprotected Headings</div>
+                    <div style={{ fontSize: '1.4rem', fontWeight: 800, fontFamily: 'var(--font-mono)', color: 'var(--warning)' }}>{layoutData.headings_without_keep_with_next}</div>
                   </div>
-                  <div style={{ padding: '0.85rem', borderRadius: 'var(--radius-md)', backgroundColor: '#FEF3C7', border: '1px solid #FDE68A' }}>
-                    <div style={{ fontSize: '0.75rem', color: '#92400E', fontWeight: 700 }}>Orphan Line Risks</div>
-                    <div style={{ fontSize: '1.4rem', fontWeight: 800, color: '#B45309' }}>{layoutData.orphan_line_risks}</div>
+                  <div style={{ padding: '0.85rem', borderRadius: 'var(--radius-md)', backgroundColor: 'var(--warning-subtle)', border: '1px solid var(--border-strong)' }}>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--warning)', fontWeight: 700 }}>Orphan Line Risks</div>
+                    <div style={{ fontSize: '1.4rem', fontWeight: 800, fontFamily: 'var(--font-mono)', color: 'var(--warning)' }}>{layoutData.orphan_line_risks}</div>
                   </div>
                 </div>
                 <div style={{ fontSize: '0.88rem', color: 'var(--text-muted)', marginBottom: '1.5rem', lineHeight: 1.5 }}>
@@ -911,7 +912,7 @@ const PreviewPage: React.FC = () => {
                 </div>
                 <div style={{ display: 'flex', gap: '0.75rem' }}>
                   <button className="btn btn-secondary" onClick={() => setShowLayoutModal(false)} style={{ flex: 1 }}>Close</button>
-                  <button className="btn btn-primary" disabled={fixingLayout} onClick={handleFixLayoutBreaks} style={{ flex: 1, gap: '0.4rem', backgroundColor: '#059669', borderColor: '#059669' }}>
+                  <button className="btn btn-primary" disabled={fixingLayout} onClick={handleFixLayoutBreaks} style={{ flex: 1, gap: '0.4rem', backgroundColor: 'var(--success)', borderColor: 'var(--success)', color: 'white' }}>
                     {fixingLayout ? <RefreshCw size={16} className="spin" /> : <Sparkles size={16} />}
                     {fixingLayout ? 'Fixing Layout...' : 'Fix Page Breaks'}
                   </button>

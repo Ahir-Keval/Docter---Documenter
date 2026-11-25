@@ -68,28 +68,28 @@ const SettingsPage: React.FC = () => {
         <div
           style={{
             padding: '1.25rem',
-            borderRadius: '16px',
-            backgroundColor: '#ECFDF5',
-            border: '1px solid #A7F3D0',
+            borderRadius: '12px',
+            backgroundColor: 'var(--success-subtle)',
+            border: '1px solid var(--border-strong)',
             marginBottom: '2rem',
             display: 'flex',
             alignItems: 'flex-start',
             gap: '0.85rem',
           }}
         >
-          <ShieldCheck size={22} color="#059669" style={{ marginTop: '0.1rem', flexShrink: 0 }} />
+          <ShieldCheck size={22} color="var(--success)" style={{ marginTop: '0.1rem', flexShrink: 0 }} />
           <div>
-            <h4 style={{ margin: 0, fontSize: '0.92rem', fontWeight: 700, color: '#065F46' }}>
-              🔒 100% Risk-Free & Private
+            <h4 style={{ margin: 0, fontSize: '0.92rem', fontWeight: 700, color: 'var(--success)' }}>
+              100% Risk-Free & Private
             </h4>
-            <p style={{ margin: '0.25rem 0 0', fontSize: '0.85rem', color: '#047857', lineHeight: 1.5 }}>
+            <p style={{ margin: '0.25rem 0 0', fontSize: '0.85rem', color: 'var(--text-body)', lineHeight: 1.5 }}>
               Your API keys are saved <strong>locally in your browser memory only</strong>. We never store, log, or transmit your private API keys to any database or backend server.
             </p>
           </div>
         </div>
 
         {/* Main Settings Card */}
-        <div className="card" style={{ padding: '2rem', borderRadius: '16px', backgroundColor: 'white', border: '1px solid var(--border)' }}>
+        <div className="card" style={{ padding: '2rem', borderRadius: '12px', backgroundColor: 'var(--bg-card)', border: '1px solid var(--border)' }}>
           <div style={{ marginBottom: '1.5rem' }}>
             <label style={{ display: 'block', fontWeight: 600, marginBottom: '0.4rem', fontSize: '0.875rem' }}>
               LLM Provider

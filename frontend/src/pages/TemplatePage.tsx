@@ -151,18 +151,18 @@ const TemplatePage: React.FC = () => {
                   borderColor: isSelected
                     ? 'var(--accent)'
                     : tmpl.highlight
-                    ? 'rgba(124, 58, 237, 0.3)'
+                    ? 'var(--ink-warm)'
                     : 'var(--border)',
                   borderWidth: isSelected ? '2px' : tmpl.highlight ? '1.5px' : '1px',
                   transform: isSelected ? 'translateY(-3px)' : 'none',
                   boxShadow: isSelected
-                    ? `0 8px 24px var(--accent-subtle)`
+                    ? 'var(--shadow-md)'
                     : tmpl.highlight
-                    ? '0 2px 12px rgba(124,58,237,0.08)'
+                    ? 'var(--shadow-sm)'
                     : 'none',
                   transition: 'all 0.2s ease',
                   background: tmpl.highlight && !isSelected
-                    ? 'linear-gradient(135deg, rgba(124,58,237,0.03), transparent)'
+                    ? 'var(--ink-warm-subtle)'
                     : undefined,
                 }}
               >
@@ -171,7 +171,7 @@ const TemplatePage: React.FC = () => {
                   <div style={{
                     position: 'absolute', top: '-10px', right: '-10px',
                     color: 'var(--accent)',
-                    backgroundColor: 'white',
+                    backgroundColor: 'var(--bg-card)',
                     borderRadius: '50%',
                   }}>
                     <CheckCircle2 size={24} fill="white" />

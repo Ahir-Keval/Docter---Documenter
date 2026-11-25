@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { FileText } from 'lucide-react';
 
 interface DocTerLogoProps {
   size?: 'sm' | 'md' | 'lg';
@@ -9,72 +8,140 @@ interface DocTerLogoProps {
 export const DocTerLogo: React.FC<DocTerLogoProps> = ({ size = 'md' }) => {
   const [isHovered, setIsHovered] = useState(false);
 
-  const fontSize = size === 'lg' ? '1.85rem' : size === 'sm' ? '1.15rem' : '1.4rem';
-  const iconSize = size === 'lg' ? 32 : size === 'sm' ? 20 : 26;
-
-  // Single unified color for the entire brand name
-  const brandColor = 'var(--primary, #0F172A)';
-  const accentColor = 'var(--accent, #2563EB)';
+  const fontSize = size === 'lg' ? '1.75rem' : size === 'sm' ? '1.1rem' : '1.35rem';
+  const markSize = size === 'lg' ? 34 : size === 'sm' ? 22 : 28;
 
   return (
-    <motion.div 
+    <motion.div
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      animate={{ scale: isHovered ? 1.03 : 1 }}
-      transition={{ type: 'spring', stiffness: 400, damping: 25 }}
       style={{
         display: 'inline-flex',
         alignItems: 'center',
-        gap: '0.45rem',
+        gap: '0.55rem',
         cursor: 'pointer',
-        fontWeight: 800,
-        fontSize,
-        letterSpacing: '-0.03em',
-        fontFamily: 'Inter, system-ui, -apple-system, sans-serif',
         userSelect: 'none',
-        color: brandColor,
+        color: 'var(--primary)',
       }}
     >
-      {/* Icon with smooth pop + tilt on hover */}
-      <motion.div
-        animate={{ 
-          rotate: isHovered ? [0, -12, 12, 0] : 0,
-          scale: isHovered ? 1.12 : 1,
-        }}
-        transition={{ duration: 0.45, ease: 'easeOut' }}
-        style={{ display: 'flex', alignItems: 'center' }}
+      {/* Custom Editorial Folio & Aligning Typeset Mark */}
+      <svg
+        width={markSize}
+        height={markSize}
+        viewBox="0 0 32 32"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        style={{ flexShrink: 0, overflow: 'visible' }}
       >
-        <FileText size={iconSize} color={accentColor} />
-      </motion.div>
+        {/* Outer folio sheet */}
+        <rect
+          x="4"
+          y="3"
+          width="24"
+          height="26"
+          rx="3"
+          fill="var(--bg-card)"
+          stroke="var(--primary)"
+          strokeWidth="1.75"
+        />
 
-      {/* Brand Text Container */}
-      <div style={{ display: 'inline-flex', alignItems: 'center', color: brandColor }}>
-        <span>Doc</span>
+        {/* Editorial folded corner / registration mark */}
+        <motion.path
+          d="M21 3V9C21 9.55228 21.4477 10 22 10H28"
+          stroke="var(--ink-warm)"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          animate={{ scale: isHovered ? 1.05 : 1 }}
+          transition={{ duration: 0.25 }}
+        />
 
-        {/* Smoothly expanding 'umen' */}
-        <motion.span
-          initial={{ width: 0, opacity: 0, scaleX: 0.5 }}
-          animate={{
-            width: isHovered ? 'auto' : 0,
-            opacity: isHovered ? 1 : 0,
-            scaleX: isHovered ? 1 : 0.5,
-          }}
-          transition={{ 
-            duration: 0.4, 
-            ease: [0.16, 1, 0.3, 1], // Custom smooth cubic-bezier curve
-          }}
+        {/* Top header bar — Prussian Ink */}
+        <motion.rect
+          x="8.5"
+          y="8.5"
+          height="2.4"
+          rx="1.2"
+          fill="var(--accent)"
+          initial={{ width: 9 }}
+          animate={{ width: isHovered ? 10 : 9 }}
+          transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+        />
+
+        {/* Typeset lines: snap from uneven draft to justified editorial column on hover */}
+        <motion.rect
+          x="8.5"
+          y="14"
+          height="2"
+          rx="1"
+          fill="var(--primary)"
+          initial={{ width: 11 }}
+          animate={{ width: isHovered ? 15 : 11 }}
+          transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+        />
+        <motion.rect
+          x="8.5"
+          y="18.5"
+          height="2"
+          rx="1"
+          fill="var(--primary)"
+          initial={{ width: 15 }}
+          animate={{ width: isHovered ? 15 : 15 }}
+          transition={{ duration: 0.32, delay: 0.04, ease: [0.16, 1, 0.3, 1] }}
+        />
+        <motion.rect
+          x="8.5"
+          y="23"
+          height="2"
+          rx="1"
+          fill="var(--text-muted)"
+          initial={{ width: 8 }}
+          animate={{ width: isHovered ? 12 : 8 }}
+          transition={{ duration: 0.32, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+        />
+      </svg>
+
+      {/* Editorial Wordmark */}
+      <div style={{ display: 'inline-flex', flexDirection: 'column', lineHeight: 1 }}>
+        <div
           style={{
-            overflow: 'hidden',
-            display: 'inline-block',
-            whiteSpace: 'nowrap',
-            color: brandColor,
-            transformOrigin: 'left center',
+            display: 'inline-flex',
+            alignItems: 'baseline',
+            fontSize,
+            fontWeight: 800,
+            letterSpacing: '-0.035em',
+            fontFamily: 'var(--font-sans)',
           }}
         >
-          umen
-        </motion.span>
-
-        <span>ter</span>
+          <span style={{ color: 'var(--primary)' }}>Doc</span>
+          <span style={{ color: 'var(--accent)' }}>Ter</span>
+          <span
+            style={{
+              display: 'inline-block',
+              width: '4px',
+              height: '4px',
+              borderRadius: '50%',
+              backgroundColor: 'var(--ink-warm)',
+              marginLeft: '2px',
+              marginBottom: '2px',
+            }}
+          />
+        </div>
+        <motion.div
+          initial={{ scaleX: 0.35, opacity: 0.5 }}
+          animate={{
+            scaleX: isHovered ? 1 : 0.35,
+            opacity: isHovered ? 1 : 0.55,
+          }}
+          transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+          style={{
+            height: '1.5px',
+            width: '100%',
+            backgroundColor: 'var(--accent)',
+            transformOrigin: 'left center',
+            marginTop: '2px',
+          }}
+        />
       </div>
     </motion.div>
   );
