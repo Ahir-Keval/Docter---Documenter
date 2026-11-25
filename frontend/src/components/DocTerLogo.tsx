@@ -101,7 +101,7 @@ export const DocTerLogo: React.FC<DocTerLogoProps> = ({ size = 'md' }) => {
         />
       </svg>
 
-      {/* Editorial Wordmark */}
+      {/* Editorial Wordmark (expands DocTer -> Documenter on hover) */}
       <div style={{ display: 'inline-flex', flexDirection: 'column', lineHeight: 1 }}>
         <div
           style={{
@@ -114,7 +114,32 @@ export const DocTerLogo: React.FC<DocTerLogoProps> = ({ size = 'md' }) => {
           }}
         >
           <span style={{ color: 'var(--primary)' }}>Doc</span>
-          <span style={{ color: 'var(--accent)' }}>Ter</span>
+
+          <motion.span
+            initial={{ width: 0, opacity: 0, scaleX: 0.5 }}
+            animate={{
+              width: isHovered ? 'auto' : 0,
+              opacity: isHovered ? 1 : 0,
+              scaleX: isHovered ? 1 : 0.5,
+            }}
+            transition={{
+              duration: 0.4,
+              ease: [0.16, 1, 0.3, 1],
+            }}
+            style={{
+              overflow: 'hidden',
+              display: 'inline-block',
+              whiteSpace: 'nowrap',
+              color: 'var(--primary)',
+              transformOrigin: 'left center',
+            }}
+          >
+            umen
+          </motion.span>
+
+          <span style={{ color: 'var(--accent)' }}>
+            {isHovered ? 'ter' : 'Ter'}
+          </span>
           <span
             style={{
               display: 'inline-block',
