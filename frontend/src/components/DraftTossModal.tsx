@@ -44,6 +44,8 @@ export const DraftTossModal: React.FC<DraftTossModalProps> = ({ isOpen, onClose 
   const [windForce, setWindForce] = useState(0);
   const [muted, setMuted] = useState(false);
   const [banner, setBanner] = useState<{ text: string; tone: 'success' | 'warm' | 'muted' } | null>(null);
+  const scoreRef = useRef(0);
+  scoreRef.current = score;
 
   // Mutable physics state inside ref for 60fps loop
   const stateRef = useRef({
@@ -576,7 +578,7 @@ export const DraftTossModal: React.FC<DraftTossModalProps> = ({ isOpen, onClose 
       });
 
       // Helper hint when idle
-      if (!s.ball.active && !s.aiming && score === 0) {
+      if (!s.ball.active && !s.aiming && scoreRef.current === 0) {
         ctx.fillStyle = '#6F6C65';
         ctx.font = '600 11px monospace';
         ctx.textAlign = 'left';
@@ -595,9 +597,10 @@ export const DraftTossModal: React.FC<DraftTossModalProps> = ({ isOpen, onClose 
       window.cancelAnimationFrame(rafId);
       if (stateRef.current.resetTimer) {
         window.clearTimeout(stateRef.current.resetTimer);
+        stateRef.current.resetTimer = null;
       }
     };
-  }, [isOpen, playSound, resetBall, score]);
+  }, [isOpen, playSound, resetBall]);
 
   const getCanvasPoint = (clientX: number, clientY: number) => {
     const canvas = canvasRef.current;
