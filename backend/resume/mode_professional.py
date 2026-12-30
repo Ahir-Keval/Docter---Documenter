@@ -192,6 +192,13 @@ def _apply_template_styles_to_doc(
                 _clear_direct_para_formatting(cp, WD_ALIGN_PARAGRAPH.LEFT)
                 cp.paragraph_format.left_indent = Inches(0.22)
                 cp.paragraph_format.first_line_indent = Inches(-0.14)
+                # Ensure visible bullet dot if Word numbering (w:numPr) was used
+                if has_numPr and cp._p.pPr is not None:
+                    numPr = cp._p.pPr.find(qn("w:numPr"))
+                    if numPr is not None:
+                        cp._p.pPr.remove(numPr)
+                if not re.match(r"^[•\-\*\u2022]\s+", cp.text.strip()) and cp.runs:
+                    cp.runs[0].text = "• " + cp.runs[0].text.lstrip()
                 _style_runs(cp, cfg.font_family, cfg.bullet_font_size, body_rgb)
             elif sec_type == "education":
                 cp.style = doc.styles["Resume Education Entry"]
@@ -206,6 +213,10 @@ def _apply_template_styles_to_doc(
             else:
                 cp.style = doc.styles["Resume Body"]
                 _clear_direct_para_formatting(cp, WD_ALIGN_PARAGRAPH.LEFT)
+                # Convert 3+ consecutive spaces in entry lines into a right-aligned tab
+                if re.search(r"\S\s{3,}\S", cp.text):
+                    for r in cp.runs:
+                        r.text = re.sub(r"\s{3,}", "\t", r.text)
                 if "\t" in cp.text:
                     _set_right_tab_stop(cp, content_width)
                 _style_runs(cp, cfg.font_family, cfg.body_font_size, body_rgb)

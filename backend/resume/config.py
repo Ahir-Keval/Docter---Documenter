@@ -8,7 +8,7 @@ from typing import Dict, Any
 @dataclass
 class ResumeTemplateConfig:
     name: str = "Professional Resume"
-    font_family: str = "Calibri"
+    font_family: str = "Arial"
     fallback_fonts: tuple = ("Carlito", "Arial", "Liberation Sans", "DejaVu Sans")
     body_font_size: float = 10.0
     bullet_font_size: float = 9.5
