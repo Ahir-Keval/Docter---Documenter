@@ -231,6 +231,8 @@ async def approve_plan(
     plan: Dict[str, Any],
     template_name: str = "Business Report",
     strict_mode: bool = False,
+    resume_mode: str = "original_layout",
+    target_pages: int = 1,
     current_user: dict = Depends(get_current_user),
 ):
     """Accept approved plan, run formatting pipeline."""
@@ -261,16 +263,31 @@ async def approve_plan(
     )
     effective_strict = strict_mode or has_strict_item
 
-    await run_in_threadpool(
-        run_formatting_pipeline,
-        input_path=doc_path,
-        output_path=out_path,
-        document_model=document_model,
-        plan=plan,
-        template_name=template_name,
-        strict_mode=effective_strict,
-        session_dir=session_dir,
-    )
+    resume_meta = None
+    if template_name.lower() == "resume":
+        from backend.resume.pipeline import run_resume_formatting_pipeline, VALID_RESUME_MODES
+        if resume_mode not in VALID_RESUME_MODES:
+            raise HTTPException(status_code=400, detail=f"Invalid resume_mode '{resume_mode}'. Must be one of {VALID_RESUME_MODES}.")
+        resume_meta = await run_in_threadpool(
+            run_resume_formatting_pipeline,
+            input_path=doc_path,
+            output_path=out_path,
+            resume_mode=resume_mode,
+            target_pages=target_pages,
+        )
+        with open(os.path.join(session_dir, "resume_meta.json"), "w") as rmf:
+            json.dump(resume_meta, rmf)
+    else:
+        await run_in_threadpool(
+            run_formatting_pipeline,
+            input_path=doc_path,
+            output_path=out_path,
+            document_model=document_model,
+            plan=plan,
+            template_name=template_name,
+            strict_mode=effective_strict,
+            session_dir=session_dir,
+        )
 
     changes = load_changes(session_dir)
     # Preserve original uploaded filename so download uses it instead of "formatted.docx"
@@ -294,13 +311,18 @@ async def approve_plan(
         render_document_preview, out_path, session_dir, prefix="formatted_page", force_rerender=True
     )
 
-    return {"status": "success", "session_id": session_id, "file_ready": True}
+    resp = {"status": "success", "session_id": session_id, "file_ready": True}
+    if resume_meta is not None:
+        resp.update(resume_meta)
+    return resp
 
 
 @router.post("/quick-format/{session_id}")
 async def quick_format(
     session_id: str,
     template_name: str = "Native",
+    resume_mode: str = "original_layout",
+    target_pages: int = 1,
     current_user: dict = Depends(get_current_user),
 ):
     """
@@ -334,15 +356,29 @@ async def quick_format(
                 {"id": "strict_cleanup", "enabled": True},
             ]
         }
-        run_formatting_pipeline(
-            input_path=doc_path,
-            output_path=out_path,
-            document_model=document_model,
-            plan=plan,
-            template_name=template_name,
-            strict_mode=True,
-            session_dir=session_dir,
-        )
+        resume_meta = None
+        if template_name.lower() == "resume":
+            from backend.resume.pipeline import run_resume_formatting_pipeline, VALID_RESUME_MODES
+            if resume_mode not in VALID_RESUME_MODES:
+                raise HTTPException(status_code=400, detail=f"Invalid resume_mode '{resume_mode}'. Must be one of {VALID_RESUME_MODES}.")
+            resume_meta = run_resume_formatting_pipeline(
+                input_path=doc_path,
+                output_path=out_path,
+                resume_mode=resume_mode,
+                target_pages=target_pages,
+            )
+            with open(os.path.join(session_dir, "resume_meta.json"), "w") as rmf:
+                json.dump(resume_meta, rmf)
+        else:
+            run_formatting_pipeline(
+                input_path=doc_path,
+                output_path=out_path,
+                document_model=document_model,
+                plan=plan,
+                template_name=template_name,
+                strict_mode=True,
+                session_dir=session_dir,
+            )
         render_document_preview(out_path, session_dir, prefix="formatted_page", force_rerender=True)
 
         changes = load_changes(session_dir)
@@ -364,7 +400,10 @@ async def quick_format(
         )
 
     await run_in_threadpool(_quick_process)
-    return {"status": "success", "session_id": session_id, "file_ready": True}
+    resp = {"status": "success", "session_id": session_id, "file_ready": True}
+    if resume_meta is not None:
+        resp.update(resume_meta)
+    return resp
 
 
 @router.post("/customize/{session_id}")
@@ -444,7 +483,10 @@ async def customize_style(session_id: str, req: CustomStyleRequest, current_user
 
     await run_in_threadpool(render_document_preview, out_path, session_dir, prefix="formatted_page", force_rerender=True)
 
-    return {"status": "success", "session_id": session_id, "file_ready": True}
+    resp = {"status": "success", "session_id": session_id, "file_ready": True}
+    if resume_meta is not None:
+        resp.update(resume_meta)
+    return resp
 
 
 @router.get("/preview-image/{session_id}/{page}")

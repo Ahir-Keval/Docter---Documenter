@@ -78,10 +78,10 @@ const templates = [
     id: 'Resume',
     title: 'Resume',
     icon: FileText,
-    iconColor: 'var(--text-muted)',
-    iconBg: 'var(--bg-panel)',
-    available: false,
-    desc: 'Modern, two-column ATS-friendly resume layout.',
+    iconColor: '#1E3A8A',
+    iconBg: '#DBEAFE',
+    available: true,
+    desc: 'Format your resume while preserving original layout or applying our compact single-page professional template.',
     highlight: false,
   },
   {
@@ -101,6 +101,8 @@ const TemplatePage: React.FC = () => {
   const sessionId = useAppStore(state => state.sessionId);
   const selectedTemplate = useAppStore(state => state.selectedTemplate);
   const setTemplate = useAppStore(state => state.setTemplate);
+  const resumeMode = useAppStore(state => state.resumeMode);
+  const setResumeMode = useAppStore(state => state.setResumeMode);
   const [isQuickFormatting, setIsQuickFormatting] = useState(false);
 
   if (!sessionId) return <Navigate to="/" replace />;
@@ -113,7 +115,7 @@ const TemplatePage: React.FC = () => {
     if (!sessionId) return;
     setIsQuickFormatting(true);
     try {
-      await apiClient.quickFormat(sessionId, selectedTemplate);
+      await apiClient.quickFormat(sessionId, selectedTemplate, resumeMode);
       navigate('/preview');
     } catch (err: any) {
       alert('Quick format failed: ' + err.message);
@@ -232,6 +234,99 @@ const TemplatePage: React.FC = () => {
             );
           })}
         </div>
+
+        {/* Resume Mode Selector */}
+        {selectedTemplate === 'Resume' && (
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            style={{
+              marginBottom: '2rem',
+              padding: '1.25rem',
+              backgroundColor: 'var(--bg-panel)',
+              border: '1px solid var(--border)',
+              borderRadius: 'var(--radius-md)',
+            }}
+          >
+            <div style={{ fontWeight: 600, color: 'var(--text-main)', marginBottom: '0.25rem' }}>
+              Choose Resume Formatting Mode
+            </div>
+            <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '1rem' }}>
+              Your original content will be preserved. Only formatting and layout will be changed.
+            </p>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1rem' }}>
+              <div
+                onClick={() => setResumeMode('original_layout')}
+                style={{
+                  padding: '1rem',
+                  borderRadius: 'var(--radius-md)',
+                  border: resumeMode === 'original_layout' ? '2px solid var(--accent)' : '1px solid var(--border)',
+                  backgroundColor: 'var(--bg-card)',
+                  cursor: 'pointer',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem' }}>
+                  <strong style={{ color: 'var(--text-main)' }}>Keep Original Layout</strong>
+                  <span style={{ fontSize: '0.7rem', padding: '2px 8px', borderRadius: '999px', backgroundColor: '#DCFCE7', color: '#166534', fontWeight: 600 }}>
+                    Recommended
+                  </span>
+                </div>
+                <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', margin: 0, lineHeight: 1.45 }}>
+                  Fix alignment, spacing, typography and pagination while preserving your resume&apos;s existing design.
+                </p>
+              </div>
+
+              <div
+                onClick={() => setResumeMode('professional')}
+                style={{
+                  padding: '1rem',
+                  borderRadius: 'var(--radius-md)',
+                  border: resumeMode === 'professional' ? '2px solid var(--accent)' : '1px solid var(--border)',
+                  backgroundColor: 'var(--bg-card)',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  gap: '0.75rem',
+                  alignItems: 'flex-start',
+                }}
+              >
+                <div style={{ flex: 1 }}>
+                  <div style={{ fontWeight: 600, color: 'var(--text-main)', marginBottom: '0.4rem' }}>
+                    Professional Resume
+                  </div>
+                  <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', margin: 0, lineHeight: 1.45 }}>
+                    Apply our compact, professional single-page resume design using your existing resume content.
+                  </p>
+                </div>
+                {/* Generic Mini Preview of Professional Resume Template */}
+                <div
+                  aria-label="Professional Resume template preview"
+                  style={{
+                    width: '64px',
+                    minWidth: '64px',
+                    height: '84px',
+                    backgroundColor: '#FFFFFF',
+                    border: '1px solid #CBD5E1',
+                    borderRadius: '4px',
+                    padding: '6px',
+                    fontSize: '4px',
+                    color: '#222222',
+                    lineHeight: 1.25,
+                    boxShadow: '0 1px 2px rgba(0,0,0,0.06)',
+                  }}
+                >
+                  <div style={{ textAlign: 'center', fontWeight: 700, color: '#203E69', fontSize: '5.5px' }}>ALEX MORGAN</div>
+                  <div style={{ textAlign: 'center', color: '#4B5563', fontSize: '3.5px', marginBottom: '3px' }}>Software Engineer | City</div>
+                  <div style={{ borderBottom: '1px solid #203E69', color: '#203E69', fontWeight: 700, marginBottom: '2px' }}>SUMMARY</div>
+                  <div style={{ height: '8px', backgroundColor: '#F1F5F9', marginBottom: '3px' }} />
+                  <div style={{ borderBottom: '1px solid #203E69', color: '#203E69', fontWeight: 700, marginBottom: '2px' }}>EXPERIENCE</div>
+                  <div style={{ height: '14px', backgroundColor: '#F1F5F9', marginBottom: '3px' }} />
+                  <div style={{ borderBottom: '1px solid #203E69', color: '#203E69', fontWeight: 700, marginBottom: '2px' }}>EDUCATION</div>
+                  <div style={{ height: '8px', backgroundColor: '#F1F5F9' }} />
+                </div>
+              </div>
+            </div>
+          </motion.div>
+        )}
 
         {/* Info box for Native mode */}
         {selectedTemplate === 'Native' && (

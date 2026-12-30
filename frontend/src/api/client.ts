@@ -214,10 +214,20 @@ export const apiClient = {
     plan: FormattingPlan,
     templateName: string,
     strictMode: boolean = false,
-  ): Promise<{status: string, file_ready: boolean}> {
+    resumeMode: 'original_layout' | 'professional' = 'original_layout',
+  ): Promise<{
+    status: string;
+    file_ready: boolean;
+    page_count?: number;
+    content_preserved?: boolean;
+    pagination_verified?: boolean;
+    fallback_recommended?: boolean;
+    warnings?: string[];
+  }> {
     const params = new URLSearchParams();
     if (templateName) params.append('template_name', templateName);
     if (strictMode) params.append('strict_mode', 'true');
+    if (templateName === 'Resume') params.append('resume_mode', resumeMode);
     
     const res = await apiFetch(`${API_BASE}/approve/${sessionId}?${params.toString()}`, {
       method: 'POST',
@@ -361,8 +371,13 @@ export const apiClient = {
     URL.revokeObjectURL(url);
   },
 
-  async quickFormat(sessionId: string, templateName = 'Native'): Promise<{status: string, session_id: string, file_ready: boolean}> {
+  async quickFormat(
+    sessionId: string,
+    templateName = 'Native',
+    resumeMode: 'original_layout' | 'professional' = 'original_layout',
+  ): Promise<{status: string, session_id: string, file_ready: boolean}> {
     const params = new URLSearchParams({ template_name: templateName });
+    if (templateName === 'Resume') params.append('resume_mode', resumeMode);
     const res = await apiFetch(`${API_BASE}/quick-format/${sessionId}?${params}`, { method: 'POST' });
     return parseJsonResponse(res);
   },

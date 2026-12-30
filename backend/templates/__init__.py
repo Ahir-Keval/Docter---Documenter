@@ -108,8 +108,9 @@ def list_templates() -> List[Dict]:
         {
             "id": "Resume",
             "name": "Resume",
-            "description": "Modern, two-column ATS-friendly resume layout.",
-            "available": False,
+            "description": "Format your resume with Keep Original Layout or our compact single-page Professional Resume template.",
+            "available": True,
+            "badge": "📄 2 Modes",
         },
         {
             "id": "Technical Documentation",

@@ -14,7 +14,7 @@ const STAGES = [
 
 const ProcessingPage: React.FC = () => {
   const navigate = useNavigate();
-  const { sessionId, plan, selectedTemplate, strictMode } = useAppStore();
+  const { sessionId, plan, selectedTemplate, strictMode, resumeMode } = useAppStore();
   const [currentStage, setCurrentStage] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
@@ -31,7 +31,7 @@ const ProcessingPage: React.FC = () => {
         }, 800);
 
         // 1. Run core document formatting pipeline
-        await apiClient.approvePlan(sessionId, plan, selectedTemplate, strictMode);
+        await apiClient.approvePlan(sessionId, plan, selectedTemplate, strictMode, resumeMode);
         clearInterval(stageInterval);
 
         if (!isMounted) return;

@@ -25,6 +25,7 @@ interface AppState {
 
   // Workflow State
   selectedTemplate: string;
+  resumeMode: 'original_layout' | 'professional';
   plan: FormattingPlan | null;
   report: SummaryReport | null;
 
@@ -41,6 +42,7 @@ interface AppState {
   setSession: (id: string, filename: string) => void;
   setAnalysisResults: (doc: DocumentModel, plan: FormattingPlan, audit?: AuditReport) => void;
   setTemplate: (name: string) => void;
+  setResumeMode: (mode: 'original_layout' | 'professional') => void;
   updatePlanItem: (itemId: string, enabled: boolean) => void;
   setReport: (report: SummaryReport) => void;
   setSettings: (provider: string, apiKey: string) => void;
@@ -60,6 +62,7 @@ export const useAppStore = create<AppState>()(
       documentModel: null,
       audit: null,
       selectedTemplate: 'Native',
+      resumeMode: 'original_layout',
       plan: null,
       report: null,
       strictMode: false,
@@ -85,6 +88,8 @@ export const useAppStore = create<AppState>()(
         selectedTemplate: name,
         useNativeStyle: name === 'Native',
       }),
+
+      setResumeMode: (mode) => set({ resumeMode: mode }),
 
       updatePlanItem: (itemId, enabled) => set((state) => {
         if (!state.plan) return state;
