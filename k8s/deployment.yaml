@@ -1,0 +1,34 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: docter-api
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: docter-api
+  template:
+    metadata:
+      labels:
+        app: docter-api
+    spec:
+      containers:
+        - name: docter-api
+          image: docter-api:latest
+          ports:
+            - containerPort: 8000
+          env:
+            - name: PORT
+              value: "8000"
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 20
+            periodSeconds: 20
