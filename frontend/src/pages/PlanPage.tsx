@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, Navigate } from 'react-router-dom';
 import { useAppStore } from '../store/session';
 import { apiClient } from '../api/client';
-import { Check, FileSearch, AlertTriangle, ArrowRight, Zap, ShieldCheck, Activity } from 'lucide-react';
+import { Check, AlertTriangle, ArrowRight, Zap, ShieldCheck, Activity } from 'lucide-react';
 import { motion } from 'framer-motion';
 
 const PlanPage: React.FC = () => {
