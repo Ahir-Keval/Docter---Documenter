@@ -70,6 +70,16 @@ def _add_bottom_border(paragraph, color_hex: str = "203E69", sz: str = "6") -> N
     pBdr.append(bottom)
 
 
+def _clear_direct_para_formatting(p, align=None) -> None:
+    """Reset direct paragraph overrides so the assigned Resume style takes full effect."""
+    pf = p.paragraph_format
+    pf.alignment = align
+    pf.left_indent = None
+    pf.right_indent = None
+    pf.first_line_indent = None
+    pf.space_before = None
+    pf.space_after = None
+    pf.line_spacing = None
 def _set_right_tab_stop(paragraph, width_inches: float) -> None:
     paragraph.paragraph_format.tab_stops.clear_all()
     paragraph.paragraph_format.tab_stops.add_tab_stop(
@@ -136,12 +146,14 @@ def _apply_template_styles_to_doc(
     if clean_struct.get("name_id") in p_map:
         p = p_map[clean_struct["name_id"]]
         p.style = doc.styles["Resume Name"]
+        _clear_direct_para_formatting(p, WD_ALIGN_PARAGRAPH.CENTER)
         _style_runs(p, cfg.font_family, cfg.name_font_size, accent, force_bold=True)
 
     # Professional Title
     if clean_struct.get("title_id") in p_map:
         p = p_map[clean_struct["title_id"]]
         p.style = doc.styles["Resume Professional Title"]
+        _clear_direct_para_formatting(p, WD_ALIGN_PARAGRAPH.CENTER)
         _style_runs(p, cfg.font_family, cfg.title_font_size, body_rgb, force_bold=True)
 
     # Contact Info
@@ -149,6 +161,7 @@ def _apply_template_styles_to_doc(
         if cid in p_map:
             p = p_map[cid]
             p.style = doc.styles["Resume Contact Information"]
+            _clear_direct_para_formatting(p, WD_ALIGN_PARAGRAPH.CENTER)
             _style_runs(p, cfg.font_family, cfg.contact_font_size, muted_rgb)
 
     # Sections
@@ -157,6 +170,7 @@ def _apply_template_styles_to_doc(
         if hid and hid in p_map:
             hp = p_map[hid]
             hp.style = doc.styles["Resume Section Heading"]
+            _clear_direct_para_formatting(hp, WD_ALIGN_PARAGRAPH.LEFT)
             hp.paragraph_format.keep_with_next = True
             _add_bottom_border(hp, cfg.accent_color, sz="6")
             _style_runs(hp, cfg.font_family, cfg.section_heading_font_size, accent, force_bold=True)
@@ -169,24 +183,29 @@ def _apply_template_styles_to_doc(
                 continue
             cp = p_map[cid]
             txt = cp.text.strip()
-            is_bullet = bool(re.match(r"^[•\-\*\u2022]\s+", txt)) or (
+            has_numPr = cp._p.pPr is not None and cp._p.pPr.find(qn("w:numPr")) is not None
+            is_bullet = bool(re.match(r"^[•\-\*\u2022]\s+", txt)) or has_numPr or (
                 cp.style and cp.style.name and "list" in cp.style.name.lower()
             )
             if is_bullet:
                 cp.style = doc.styles["Resume Bullet"]
+                _clear_direct_para_formatting(cp, WD_ALIGN_PARAGRAPH.LEFT)
                 cp.paragraph_format.left_indent = Inches(0.22)
                 cp.paragraph_format.first_line_indent = Inches(-0.14)
                 _style_runs(cp, cfg.font_family, cfg.bullet_font_size, body_rgb)
             elif sec_type == "education":
                 cp.style = doc.styles["Resume Education Entry"]
+                _clear_direct_para_formatting(cp, WD_ALIGN_PARAGRAPH.LEFT)
                 _set_right_tab_stop(cp, content_width)
                 _style_runs(cp, cfg.font_family, cfg.body_font_size, body_rgb)
             elif sec_type == "certifications":
                 cp.style = doc.styles["Resume Certification Entry"]
+                _clear_direct_para_formatting(cp, WD_ALIGN_PARAGRAPH.LEFT)
                 cp.paragraph_format.keep_with_next = False
                 _style_runs(cp, cfg.font_family, cfg.body_font_size, body_rgb)
             else:
                 cp.style = doc.styles["Resume Body"]
+                _clear_direct_para_formatting(cp, WD_ALIGN_PARAGRAPH.LEFT)
                 if "\t" in cp.text:
                     _set_right_tab_stop(cp, content_width)
                 _style_runs(cp, cfg.font_family, cfg.body_font_size, body_rgb)
