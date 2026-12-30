@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, Navigate } from 'react-router-dom';
 import { useAppStore } from '../store/session';
 import { apiClient } from '../api/client';
-import { Check, FileSearch, AlertTriangle, ArrowRight, Zap, ShieldCheck, Activity } from 'lucide-react';
+import { Check, AlertTriangle, ArrowRight, Zap, ShieldCheck, Activity } from 'lucide-react';
 import { motion } from 'framer-motion';
 
 const PlanPage: React.FC = () => {
@@ -11,6 +11,35 @@ const PlanPage: React.FC = () => {
   
   const [isAnalyzing, setIsAnalyzing] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [scanStep, setScanStep] = useState(0);
+  const [tipIndex, setTipIndex] = useState(0);
+
+  const scanSteps = [
+    'Parsing OOXML structure & styles...',
+    'Detecting headings, lists & tables...',
+    'Auditing spacing, margins & pagination...',
+    'Building your formatting plan...',
+  ];
+
+  const tips = [
+    'DocTer preserves 100% of your original text, dates, and hyperlinks.',
+    'Single-page resumes get 2x faster recruiter scans.',
+    'Consistent heading hierarchy improves ATS & reader clarity.',
+  ];
+
+  useEffect(() => {
+    if (!isAnalyzing) return;
+    const stepTimer = setInterval(() => {
+      setScanStep((prev) => (prev < scanSteps.length - 1 ? prev + 1 : prev));
+    }, 1500);
+    const tipTimer = setInterval(() => {
+      setTipIndex((prev) => (prev + 1) % tips.length);
+    }, 3200);
+    return () => {
+      clearInterval(stepTimer);
+      clearInterval(tipTimer);
+    };
+  }, [isAnalyzing]);
 
   useEffect(() => {
     if (!sessionId) return;
@@ -39,16 +68,102 @@ const PlanPage: React.FC = () => {
 
   if (isAnalyzing) {
     return (
-      <div className="container flex-center" style={{ minHeight: '60vh', flexDirection: 'column' }}>
-        <motion.div 
-          animate={{ rotate: 360 }} 
-          transition={{ repeat: Infinity, duration: 2, ease: "linear" }}
-          style={{ marginBottom: '2rem', color: 'var(--accent)' }}
+      <div className="container flex-center" style={{ minHeight: '65vh', flexDirection: 'column', gap: '1.5rem' }}>
+        {/* Document X-Ray Scanner */}
+        <div
+          style={{
+            position: 'relative',
+            width: '130px',
+            height: '168px',
+            backgroundColor: 'var(--bg-card)',
+            border: '1.5px solid var(--border)',
+            borderRadius: '10px',
+            padding: '14px',
+            boxShadow: '0 8px 24px rgba(0,0,0,0.06)',
+            overflow: 'hidden',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '8px',
+          }}
         >
-          <FileSearch size={64} strokeWidth={1} />
-        </motion.div>
-        <h2 className="h2">Analyzing Document & Auditing Health...</h2>
-        <p className="text-muted">Extracting structure, classifying elements, and identifying quality issues.</p>
+          <div style={{ width: '55%', height: '8px', borderRadius: '4px', backgroundColor: 'var(--accent)', opacity: 0.85 }} />
+          <div style={{ width: '85%', height: '5px', borderRadius: '3px', backgroundColor: 'var(--border)' }} />
+          <div style={{ width: '72%', height: '5px', borderRadius: '3px', backgroundColor: 'var(--border)' }} />
+          <div style={{ width: '90%', height: '5px', borderRadius: '3px', backgroundColor: 'var(--border)', marginTop: '4px' }} />
+          <div style={{ width: '65%', height: '5px', borderRadius: '3px', backgroundColor: 'var(--border)' }} />
+          <div style={{ width: '80%', height: '5px', borderRadius: '3px', backgroundColor: 'var(--border)', marginTop: '4px' }} />
+          <div style={{ width: '50%', height: '5px', borderRadius: '3px', backgroundColor: 'var(--border)' }} />
+
+          {/* Sweeping Laser Bar */}
+          <motion.div
+            animate={{ top: ['0%', '92%', '0%'] }}
+            transition={{ repeat: Infinity, duration: 2.2, ease: 'easeInOut' }}
+            style={{
+              position: 'absolute',
+              left: 0,
+              right: 0,
+              height: '3px',
+              backgroundColor: 'var(--accent)',
+              boxShadow: '0 0 12px 3px var(--accent)',
+              opacity: 0.85,
+            }}
+          />
+        </div>
+
+        <div style={{ textAlign: 'center' }}>
+          <h2 className="h2" style={{ marginBottom: '0.35rem' }}>Analyzing Document & Auditing Health...</h2>
+          <p className="text-muted" style={{ margin: 0, fontSize: '0.9rem' }}>{tips[tipIndex]}</p>
+        </div>
+
+        {/* Live Step-by-Step Checklist */}
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '0.5rem',
+            width: '100%',
+            maxWidth: '340px',
+            padding: '1rem 1.25rem',
+            backgroundColor: 'var(--bg-panel)',
+            border: '1px solid var(--border)',
+            borderRadius: 'var(--radius-md)',
+          }}
+        >
+          {scanSteps.map((label, idx) => {
+            const done = idx < scanStep;
+            const active = idx === scanStep;
+            return (
+              <div
+                key={label}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.6rem',
+                  fontSize: '0.84rem',
+                  color: done || active ? 'var(--text-main)' : 'var(--text-muted)',
+                  fontWeight: active ? 600 : 400,
+                }}
+              >
+                <span
+                  style={{
+                    width: '16px',
+                    height: '16px',
+                    borderRadius: '50%',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontSize: '10px',
+                    backgroundColor: done ? '#DCFCE7' : active ? 'var(--accent)' : 'var(--border)',
+                    color: done ? '#166534' : active ? '#FFFFFF' : 'var(--text-muted)',
+                  }}
+                >
+                  {done ? '✓' : idx + 1}
+                </span>
+                <span>{label}</span>
+              </div>
+            );
+          })}
+        </div>
       </div>
     );
   }
