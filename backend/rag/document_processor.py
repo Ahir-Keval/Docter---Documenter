@@ -148,14 +148,20 @@ def generate_answer(question: str, context_chunks: list, history: list = [], api
         "llama-3.3-70b-versatile",
     ]
 
-    # Try Gemini first if the user's key is a Gemini key (AIza... or AQ....)
-    if api_key and (api_key.startswith("AIza") or api_key.startswith("AQ.")):
+    # Try Gemini first if the user's key or env GEMINI_API_KEY is a Gemini key (AIza... or AQ....)
+    gemini_key = (api_key if api_key and (api_key.startswith("AIza") or api_key.startswith("AQ.")) else None) or os.getenv("GEMINI_API_KEY")
+    if gemini_key:
         try:
             import httpx
-            gem_url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key={api_key}"
+            gem_url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key={gemini_key}"
+            gem_prompt = (
+                "Answer the user's question directly and concisely in plain text "
+                "(no markdown bold/bullets, no 'Based on your document:' preamble).\n\n"
+                + prompt
+            )
             resp = httpx.post(
                 gem_url,
-                json={"contents": [{"parts": [{"text": prompt}]}]},
+                json={"contents": [{"parts": [{"text": gem_prompt}]}]},
                 timeout=20.0,
             )
             if resp.status_code == 200:
