@@ -73,7 +73,7 @@ export const Footer: React.FC = () => {
             Developer
           </h4>
           <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)', margin: '0 0 0.85rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-            Crafted with <Heart size={14} color="var(--error)" fill="var(--error)" /> by <strong>Keval Bambhaniya</strong>
+            Crafted with <Heart size={14} color="var(--error)" fill="var(--error)" /> by <strong>Dr Dhumketu</strong>
           </p>
 
           <a
