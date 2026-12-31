@@ -18,7 +18,7 @@ Do not wrap it in markdown. Just the JSON array.
 class GeminiProvider(LLMProvider):
     def __init__(self, api_key: str, model: str = "gemini-3.5-flash-lite"):
         self.api_key = api_key
-        self.model = model
+        self.model = model or "gemini-3.5-flash-lite"
         self.url = f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent?key={self.api_key}"
 
     async def classify_batch(self, items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
