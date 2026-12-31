@@ -111,10 +111,10 @@ def _normalize_typography_and_spacing(doc: docx.Document, dominant_font: str) ->
 
         # Fix stray right/center alignment on headings and body paragraphs
         if txt:
+            from .ai_structure import _classify_heading_type
             is_heading = (
-                (p.style and p.style.name and "heading" in p.style.name.lower())
-                or (txt.isupper() and len(txt.split()) <= 5 and idx > 0)
-                or (len(txt.split()) <= 3 and all(r.bold for r in p.runs if r.text.strip()) and any(r.text.strip() for r in p.runs))
+                _classify_heading_type(txt) is not None
+                or (p.style and p.style.name and "heading" in p.style.name.lower())
             )
             if is_heading or (idx > 2 and pf.alignment in (WD_ALIGN_PARAGRAPH.RIGHT, WD_ALIGN_PARAGRAPH.CENTER)):
                 pf.alignment = WD_ALIGN_PARAGRAPH.LEFT
