@@ -164,11 +164,35 @@ def generate_answer(question: str, context_chunks: list, history: list = [], api
             print(f"[generate_answer] Model {model} failed: {e}")
             continue
 
-    # Smart local fallback if Groq cloud is unreachable
-    yield "### 📄 Document Summary & Context Insights\n\n"
-    yield "Here is the key information extracted directly from your document:\n\n"
-    for i, chunk in enumerate(context_chunks[:3]):
+    # Question-aware local fallback if Groq cloud is unreachable
+    q_words = [
+        w for w in re.findall(r"\b\w+\b", question.lower())
+        if len(w) > 2 and w not in {"what", "are", "the", "for", "how", "many", "does", "have", "this", "about", "document", "who", "when", "where", "which", "can", "you", "tell"}
+    ]
+    all_lines = []
+    for chunk in context_chunks:
         clean_c = re.sub(r'\[Document Section \d+ of \d+\]', '', chunk).strip()
-        if clean_c:
-            yield f"**Point {i+1}**: {clean_c[:300]}...\n\n"
+        for line in clean_c.splitlines():
+            line = line.strip()
+            if line:
+                all_lines.append(line)
+
+    if q_words:
+        scored = []
+        for line in all_lines:
+            low = line.lower()
+            score = sum(1 for w in q_words if w in low)
+            if score > 0:
+                scored.append((score, line))
+        scored.sort(key=lambda x: x[0], reverse=True)
+        matched = [line for _, line in scored[:5]]
+    else:
+        matched = all_lines[:5]
+
+    if not matched:
+        matched = all_lines[:5]
+
+    yield "Based on your document:\n\n"
+    for line in matched:
+        yield f"- {line}\n"
 

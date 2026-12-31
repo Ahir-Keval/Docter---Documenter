@@ -63,7 +63,44 @@ const LoginPage: React.FC = () => {
           </p>
         </div>
 
-        <div className="card card-static" style={{ padding: '1.5rem 1.25rem' }}>
+        <div className="card card-static" style={{ padding: '1.5rem 1.25rem', position: 'relative' }}>
+          {loading && (
+            <div
+              style={{
+                position: 'absolute',
+                inset: 0,
+                backgroundColor: 'rgba(255, 255, 255, 0.88)',
+                backdropFilter: 'blur(3px)',
+                borderRadius: 'inherit',
+                zIndex: 10,
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '0.75rem',
+                padding: '1.5rem',
+                textAlign: 'center',
+              }}
+            >
+              <motion.div
+                animate={{ rotate: 360 }}
+                transition={{ repeat: Infinity, duration: 1, ease: 'linear' }}
+                style={{
+                  width: '32px',
+                  height: '32px',
+                  border: '3px solid var(--border)',
+                  borderTopColor: 'var(--accent)',
+                  borderRadius: '50%',
+                }}
+              />
+              <div style={{ fontWeight: 600, color: 'var(--text-main)', fontSize: '0.95rem' }}>
+                Signing you in...
+              </div>
+              <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                Verifying your account & waking up server if idle
+              </div>
+            </div>
+          )}
           <div style={{ marginBottom: '1.5rem', display: 'flex', justifyContent: 'center', width: '100%', overflow: 'hidden' }}>
             <GoogleLogin
               onSuccess={async (credentialResponse) => {
