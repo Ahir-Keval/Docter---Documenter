@@ -128,10 +128,16 @@ def _normalize_typography_and_spacing(doc: docx.Document, dominant_font: str) ->
                 pf.tab_stops.clear_all()
                 pf.tab_stops.add_tab_stop(Inches(content_width), WD_TAB_ALIGNMENT.RIGHT)
 
-        # Normalize run font family if inconsistent
+        # Normalize run font family and consistent heading/body sizes
         for r in p.runs:
             if r.font.name and r.font.name != dominant_font:
                 r.font.name = dominant_font
+            if txt and idx > 2:
+                if is_heading:
+                    r.font.size = Pt(12.0)
+                    r.font.bold = True
+                elif r.font.size and r.font.size.pt > 12.0:
+                    r.font.size = Pt(10.5)
 
 
 def _tighten_for_single_page(doc: docx.Document, step: int) -> None:
