@@ -9,6 +9,7 @@ from collections import Counter
 from typing import Dict, Any, List
 import docx
 from docx.shared import Pt, Inches
+from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_TAB_ALIGNMENT
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 
@@ -87,8 +88,19 @@ def _fix_orphaned_headings(doc: docx.Document) -> None:
 
 
 def _normalize_typography_and_spacing(doc: docx.Document, dominant_font: str) -> None:
-    for p in doc.paragraphs:
+    content_width = 7.3
+    try:
+        sec = doc.sections[0]
+        pw = sec.page_width.inches if sec.page_width else 8.5
+        lm = sec.left_margin.inches if sec.left_margin else 0.6
+        rm = sec.right_margin.inches if sec.right_margin else 0.6
+        content_width = max(5.0, pw - lm - rm)
+    except Exception:
+        pass
+
+    for idx, p in enumerate(doc.paragraphs):
         pf = p.paragraph_format
+        txt = p.text.strip()
         # Normalize excessive spacing
         if pf.space_before and pf.space_before.pt > 12:
             pf.space_before = Pt(6)
@@ -96,6 +108,25 @@ def _normalize_typography_and_spacing(doc: docx.Document, dominant_font: str) ->
             pf.space_after = Pt(3)
         if pf.line_spacing and isinstance(pf.line_spacing, float) and pf.line_spacing > 1.25:
             pf.line_spacing = 1.12
+
+        # Fix stray right/center alignment on headings and body paragraphs
+        if txt:
+            is_heading = (
+                (p.style and p.style.name and "heading" in p.style.name.lower())
+                or (txt.isupper() and len(txt.split()) <= 5 and idx > 0)
+                or (len(txt.split()) <= 3 and all(r.bold for r in p.runs if r.text.strip()) and any(r.text.strip() for r in p.runs))
+            )
+            if is_heading or (idx > 2 and pf.alignment in (WD_ALIGN_PARAGRAPH.RIGHT, WD_ALIGN_PARAGRAPH.CENTER)):
+                pf.alignment = WD_ALIGN_PARAGRAPH.LEFT
+            elif idx <= 2 and pf.alignment == WD_ALIGN_PARAGRAPH.RIGHT:
+                pf.alignment = WD_ALIGN_PARAGRAPH.LEFT
+
+            # Convert 3+ consecutive spaces in entry lines into a right-aligned tab
+            if re.search(r"\S\s{3,}\S", p.text):
+                for r in p.runs:
+                    r.text = re.sub(r"\s{3,}", "\t", r.text)
+                pf.tab_stops.clear_all()
+                pf.tab_stops.add_tab_stop(Inches(content_width), WD_TAB_ALIGNMENT.RIGHT)
 
         # Normalize run font family if inconsistent
         for r in p.runs:
