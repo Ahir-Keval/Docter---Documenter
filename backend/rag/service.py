@@ -78,12 +78,6 @@ class RAGService:
     def ask_question(session_id: str, question: str, history: list = [], api_key: str = None):
         session_dir = SessionManager.get_session_dir(session_id)
 
-        question_embedding = get_embeddings([question])
-        q_emb = question_embedding[0] if question_embedding else []
-
-        vector_repo = VectorRepository()
-        vector_chunks = vector_repo.search(question, q_emb, session_id, limit=8)
-
         raw_chunks = []
         raw_chunks_path = os.path.join(session_dir, "raw_chunks.json")
         if os.path.exists(raw_chunks_path):
@@ -92,6 +86,28 @@ class RAGService:
                     raw_chunks = json.load(f)
             except Exception:
                 pass
+
+        # Fast fallback: if not indexed yet, extract directly from the DOCX on disk
+        if not raw_chunks:
+            doc_path = os.path.join(session_dir, "formatted.docx")
+            if not os.path.exists(doc_path):
+                doc_path = os.path.join(session_dir, "original.docx")
+            if os.path.exists(doc_path):
+                try:
+                    with open(doc_path, "rb") as f:
+                        extracted = extract_text(f.read(), os.path.basename(doc_path))
+                    raw_chunks = chunk_text(extracted)
+                except Exception:
+                    pass
+
+        # For small documents (<= 15 chunks), skip slow embedding/Pinecone round-trip
+        if raw_chunks and len(raw_chunks) <= 15:
+            vector_chunks = []
+        else:
+            question_embedding = get_embeddings([question])
+            q_emb = question_embedding[0] if question_embedding else []
+            vector_repo = VectorRepository()
+            vector_chunks = vector_repo.search(question, q_emb, session_id, limit=8)
 
         keyword_chunks = []
         if raw_chunks:

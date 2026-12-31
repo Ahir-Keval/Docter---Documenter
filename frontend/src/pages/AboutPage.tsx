@@ -98,8 +98,8 @@ const AboutPage: React.FC = () => {
               <h2 style={{ fontSize: '1.4rem', fontWeight: 800, margin: '0.35rem 0 0.35rem 0', color: 'var(--text-main)' }}>
                 Keval Bambhaniya
               </h2>
-              <p className="text-muted" style={{ fontSize: '0.95rem', margin: 0, maxWidth: '640px', lineHeight: 1.6 }}>
-                Hi! I'm Keval, creator of Docter AI. I built this because manually fixing ugly Word margins, fonts, and headings wasn't a good use of anyone's life — so I taught an AI to turn formatting chaos into clean, presentable files.
+              <p className="text-muted" style={{ fontSize: '0.95rem', margin: 0, maxWidth: '640px', lineHeight: 1.6 }}> 
+                Hi! I'm Keval AKA Dr Dhumketu from that footer, creator of Docter AI. I built this because manually fixing ugly Word margins, fonts, and headings wasn't a good use of anyone's life — so I taught an AI to turn formatting chaos into clean, presentable files. Cool isn't it?
               </p>
             </div>
 

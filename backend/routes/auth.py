@@ -14,6 +14,7 @@ from backend.auth.jwt_utils import create_access_token, ACCESS_TOKEN_EXPIRE_HOUR
 from backend.auth.user_db import get_user_by_email, create_user, update_user_profile, update_user_password
 
 GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "300971481997-4oda866ud8avuj2a1n9buqe8l99c286t.apps.googleusercontent.com")
+_GOOGLE_REQUEST = google_requests.Request()
 
 limiter = Limiter(key_func=get_remote_address)
 router = APIRouter(tags=["Auth"])
@@ -169,9 +170,9 @@ def serve_avatar(filename: str):
 def google_login(req: GoogleLoginRequest, response: Response):
     """Log in or register via Google OAuth Token."""
     try:
-        # Verify the Google JWT token
+        # Verify the Google JWT token using the cached request session
         idinfo = id_token.verify_oauth2_token(
-            req.token, google_requests.Request(), GOOGLE_CLIENT_ID
+            req.token, _GOOGLE_REQUEST, GOOGLE_CLIENT_ID
         )
         email = idinfo.get("email")
         name = idinfo.get("name")

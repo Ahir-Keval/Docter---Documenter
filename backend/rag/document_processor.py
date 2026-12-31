@@ -145,8 +145,7 @@ def generate_answer(question: str, context_chunks: list, history: list = [], api
 
     groq_models = [
         "llama-3.1-8b-instant",
-        "llama3-8b-8192",
-        "gemma2-9b-it",
+        "llama-3.3-70b-versatile",
     ]
 
     groq_api_key = api_key or os.getenv("GROQ_API_KEY") or rag_settings.GROQ_API_KEY
