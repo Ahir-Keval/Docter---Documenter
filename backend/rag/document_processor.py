@@ -148,6 +148,25 @@ def generate_answer(question: str, context_chunks: list, history: list = [], api
         "llama-3.3-70b-versatile",
     ]
 
+    # Try Gemini first if the user's key is a Gemini key (AIza... or AQ....)
+    if api_key and (api_key.startswith("AIza") or api_key.startswith("AQ.")):
+        try:
+            import httpx
+            gem_url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key={api_key}"
+            resp = httpx.post(
+                gem_url,
+                json={"contents": [{"parts": [{"text": prompt}]}]},
+                timeout=20.0,
+            )
+            if resp.status_code == 200:
+                data = resp.json()
+                text = data["candidates"][0]["content"]["parts"][0]["text"]
+                if text:
+                    yield text
+                    return
+        except Exception as e:
+            print(f"[generate_answer] Gemini failed: {e}")
+
     groq_api_key = api_key or os.getenv("GROQ_API_KEY") or rag_settings.GROQ_API_KEY
 
     from backend.llm import get_provider
@@ -164,11 +183,8 @@ def generate_answer(question: str, context_chunks: list, history: list = [], api
             print(f"[generate_answer] Model {model} failed: {e}")
             continue
 
-    # Question-aware local fallback if Groq cloud is unreachable
-    q_words = [
-        w for w in re.findall(r"\b\w+\b", question.lower())
-        if len(w) > 2 and w not in {"what", "are", "the", "for", "how", "many", "does", "have", "this", "about", "document", "who", "when", "where", "which", "can", "you", "tell"}
-    ]
+    # Section-aware local fallback if cloud LLMs are unreachable
+    q_low = question.lower()
     all_lines = []
     for chunk in context_chunks:
         clean_c = re.sub(r'\[Document Section \d+ of \d+\]', '', chunk).strip()
@@ -177,17 +193,26 @@ def generate_answer(question: str, context_chunks: list, history: list = [], api
             if line:
                 all_lines.append(line)
 
-    if q_words:
-        scored = []
-        for line in all_lines:
-            low = line.lower()
-            score = sum(1 for w in q_words if w in low)
-            if score > 0:
-                scored.append((score, line))
-        scored.sort(key=lambda x: x[0], reverse=True)
-        matched = [line for _, line in scored[:5]]
+    if any(k in q_low for k in ("name", "who is", "candidate")):
+        matched = all_lines[:2]
     else:
-        matched = all_lines[:5]
+        q_words = [
+            w for w in re.findall(r"\b\w+\b", q_low)
+            if len(w) > 2 and w not in {"what", "whats", "are", "the", "for", "how", "many", "does", "have", "this", "about", "document", "who", "when", "where", "which", "can", "you", "tell"}
+        ]
+        matched = []
+        for i, line in enumerate(all_lines):
+            low = line.lower()
+            if any(w in low for w in q_words):
+                matched.append(line)
+                # If this looks like a short heading, include the next 2 lines under it
+                if len(line.split()) <= 4 and i + 1 < len(all_lines):
+                    matched.append(all_lines[i + 1])
+                    if i + 2 < len(all_lines):
+                        matched.append(all_lines[i + 2])
+        # Deduplicate while preserving order
+        seen = set()
+        matched = [x for x in matched if not (x in seen or seen.add(x))][:6]
 
     if not matched:
         matched = all_lines[:5]
