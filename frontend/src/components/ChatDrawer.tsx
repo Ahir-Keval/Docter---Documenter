@@ -246,7 +246,7 @@ export const ChatDrawer: React.FC<ChatDrawerProps> = ({ isOpen, onClose, session
                         <span style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'var(--text-muted)' }}>
                           <RefreshCw size={14} className="spin" /> Thinking...
                         </span>
-                      ) : '')}
+                      ) : ''}
                     </div>
                   </div>
                 ))
