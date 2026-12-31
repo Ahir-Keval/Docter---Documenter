@@ -23,6 +23,7 @@ export const ChatDrawer: React.FC<ChatDrawerProps> = ({ isOpen, onClose, session
   const [inputQuestion, setInputQuestion] = useState('');
   const [isStreaming, setIsStreaming] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (isOpen && sessionId) {
@@ -96,6 +97,7 @@ export const ChatDrawer: React.FC<ChatDrawerProps> = ({ isOpen, onClose, session
       });
     } finally {
       setIsStreaming(false);
+      setTimeout(() => inputRef.current?.focus(), 0);
     }
   };
 
@@ -232,11 +234,19 @@ export const ChatDrawer: React.FC<ChatDrawerProps> = ({ isOpen, onClose, session
                         whiteSpace: 'pre-wrap',
                       }}
                     >
-                      {msg.content || (isStreaming && index === messages.length - 1 ? (
+                      {msg.content
+                        ? msg.content.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
+                            part.startsWith('**') && part.endsWith('**') ? (
+                              <strong key={i}>{part.slice(2, -2)}</strong>
+                            ) : (
+                              <React.Fragment key={i}>{part}</React.Fragment>
+                            )
+                          )
+                        : isStreaming && index === messages.length - 1 ? (
                         <span style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'var(--text-muted)' }}>
                           <RefreshCw size={14} className="spin" /> Thinking...
                         </span>
-                      ) : '')}
+                      ) : ''}
                     </div>
                   </div>
                 ))
@@ -254,6 +264,7 @@ export const ChatDrawer: React.FC<ChatDrawerProps> = ({ isOpen, onClose, session
                 style={{ display: 'flex', gap: '0.5rem' }}
               >
                 <input
+                  ref={inputRef}
                   type="text"
                   placeholder="Ask any question about this document..."
                   value={inputQuestion}
