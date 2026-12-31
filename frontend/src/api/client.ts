@@ -18,6 +18,7 @@ async function apiFetch(url: string, options: RequestInit = {}): Promise<Respons
   if (res.status === 401) {
     if (window.location.pathname !== '/login' && window.location.pathname !== '/register') {
       localStorage.removeItem('auth_token');
+      localStorage.removeItem('docter-storage');
       window.location.href = '/login';
     }
   }

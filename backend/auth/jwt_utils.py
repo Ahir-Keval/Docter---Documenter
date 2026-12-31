@@ -11,7 +11,7 @@ except ImportError:
 # Secret key — read from env, fall back to a dev default
 SECRET_KEY: str = os.getenv("JWT_SECRET_KEY", "CHANGE_ME_IN_PRODUCTION_USE_A_LONG_RANDOM_STRING")
 ALGORITHM: str = "HS256"
-ACCESS_TOKEN_EXPIRE_HOURS: int = int(os.getenv("JWT_EXPIRE_HOURS", "24"))
+ACCESS_TOKEN_EXPIRE_HOURS: int = int(os.getenv("JWT_EXPIRE_HOURS", "168"))
 
 
 def create_access_token(user_id: int, email: str) -> str:

@@ -101,7 +101,7 @@ const SettingsPage: React.FC = () => {
               style={{ backgroundColor: 'white', padding: '0.65rem 0.9rem', borderRadius: '10px' }}
             >
               <option value="groq">Groq Llama 3.3 70B (Ultra Fast - Free)</option>
-              <option value="gemini">Google Gemini 1.5 Flash (Free)</option>
+              <option value="gemini">Google Gemini 2.5 Flash (Free)</option>
               <option value="ollama">Ollama (Local Machine - Llama 3.2)</option>
             </select>
           </div>
@@ -154,7 +154,7 @@ const SettingsPage: React.FC = () => {
                 rel="noopener noreferrer"
                 style={{ fontSize: '0.82rem', fontWeight: 600, color: '#4285F4', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}
               >
-                Google AI Studio (Gemini 1.5) <ExternalLink size={13} />
+                Google AI Studio (Gemini 2.5) <ExternalLink size={13} />
               </a>
             </div>
           </div>

@@ -62,6 +62,7 @@ const PreviewPage: React.FC = () => {
   const [customizing, setCustomizing] = useState(false);
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [isDownloadOpen, setIsDownloadOpen] = useState(false);
+  const [downloadingType, setDownloadingType] = useState<'docx' | 'pdf' | null>(null);
 
   // Option 1: AI Tone & Clarity Rewriter State
   const [showRewriterModal, setShowRewriterModal] = useState(false);
@@ -264,20 +265,26 @@ const PreviewPage: React.FC = () => {
   if (!sessionId) return <Navigate to="/" replace />;
 
   const handleDownload = async () => {
+    setDownloadingType('docx');
     try {
       const baseName = filename ? filename.replace(/\.[^/.]+$/, '').replace(/_formatted$/, '') : `document_${sessionId.slice(0, 8)}`;
       await apiClient.downloadDocument(sessionId, `${baseName}_formatted.docx`);
     } catch (err: any) {
       alert('Failed to download document: ' + err.message);
+    } finally {
+      setDownloadingType(null);
     }
   };
 
   const handleDownloadPdf = async () => {
+    setDownloadingType('pdf');
     try {
       const baseName = filename ? filename.replace(/\.[^/.]+$/, '').replace(/_formatted$/, '') : `document_${sessionId.slice(0, 8)}`;
       await apiClient.downloadPdf(sessionId, `${baseName}_formatted.pdf`);
     } catch (err: any) {
       alert('Failed to download PDF: ' + err.message);
+    } finally {
+      setDownloadingType(null);
     }
   };
 
@@ -615,7 +622,8 @@ const PreviewPage: React.FC = () => {
         <div style={{ marginTop: 'auto', padding: '0.75rem 1rem 1.25rem', borderTop: '1px solid var(--border)' }}>
           <div style={{ position: 'relative' }}>
             <button
-              onClick={() => setIsDownloadOpen(!isDownloadOpen)}
+              onClick={() => !downloadingType && setIsDownloadOpen(!isDownloadOpen)}
+              disabled={downloadingType !== null}
               style={{
                 display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', width: '100%',
                 padding: '0.7rem 1rem', borderRadius: '6px', border: '1px solid var(--accent)',
@@ -625,7 +633,16 @@ const PreviewPage: React.FC = () => {
                 boxShadow: 'var(--shadow-sm)'
               }}
             >
-              <Download size={16} /> Download Document <ChevronDown size={13} style={{ transform: isDownloadOpen ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s ease' }} />
+              {downloadingType ? (
+                <>
+                  <RefreshCw size={16} className="spin" style={{ animation: 'spin 1s linear infinite' }} />
+                  {downloadingType === 'pdf' ? 'Generating .pdf...' : 'Preparing .docx...'}
+                </>
+              ) : (
+                <>
+                  <Download size={16} /> Download Document <ChevronDown size={13} style={{ transform: isDownloadOpen ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s ease' }} />
+                </>
+              )}
             </button>
 
             {isDownloadOpen && (
