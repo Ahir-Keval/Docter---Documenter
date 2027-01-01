@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, Link, useNavigate } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, Link, useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import UploadPage from './pages/UploadPage';
 import BatchUploadPage from './pages/BatchUploadPage';
@@ -18,6 +18,10 @@ import ProtectedRoute from './components/ProtectedRoute';
 import { DocTerLogo } from './components/DocTerLogo';
 import { DraftTossModal } from './components/DraftTossModal';
 import { Footer } from './components/Footer';
+import NotFoundPage from './pages/NotFoundPage';
+import PrivacyPage from './pages/PrivacyPage';
+import TermsPage from './pages/TermsPage';
+import { ToastContainer } from './components/Toast';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Settings as SettingsIcon, History, Info, Files, LogOut, User, Menu, X, Sun, Moon } from 'lucide-react';
 import { useAppStore } from './store/session';
@@ -288,9 +292,18 @@ function Header() {
   );
 }
 
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [pathname]);
+  return null;
+}
+
 function App() {
   return (
     <BrowserRouter>
+      <ScrollToTop />
       <div className="min-h-screen" style={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column' }}>
         <Header />
         
@@ -301,23 +314,26 @@ function App() {
               <Route path="/login" element={<LoginPage />} />
               <Route path="/register" element={<RegisterPage />} />
               <Route path="/about" element={<AboutPage />} />
+              <Route path="/privacy" element={<PrivacyPage />} />
+              <Route path="/terms" element={<TermsPage />} />
+              <Route path="/" element={<UploadPage />} />
+              <Route path="/template" element={<TemplatePage />} />
+              <Route path="/plan" element={<PlanPage />} />
+              <Route path="/processing" element={<ProcessingPage />} />
+              <Route path="/preview" element={<PreviewPage />} />
 
               {/* Protected Routes */}
               <Route element={<ProtectedRoute />}>
-                <Route path="/" element={<UploadPage />} />
                 <Route path="/batch" element={<BatchUploadPage />} />
-                <Route path="/template" element={<TemplatePage />} />
-                <Route path="/plan" element={<PlanPage />} />
-                <Route path="/processing" element={<ProcessingPage />} />
-                <Route path="/preview" element={<PreviewPage />} />
                 <Route path="/report" element={<ReportPage />} />
                 <Route path="/history" element={<HistoryPage />} />
                 <Route path="/settings" element={<SettingsPage />} />
                 <Route path="/profile" element={<ProfilePage />} />
               </Route>
 
-              <Route path="*" element={<Navigate to="/" replace />} />
+              <Route path="*" element={<NotFoundPage />} />
             </Routes>
+            <ToastContainer />
           </ErrorBoundary>
         </main>
         

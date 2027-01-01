@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+Allow: /about
+Allow: /privacy
+Allow: /terms
+Disallow: /preview
+Disallow: /processing
+Disallow: /plan
+Disallow: /history
+Disallow: /settings
+Disallow: /profile

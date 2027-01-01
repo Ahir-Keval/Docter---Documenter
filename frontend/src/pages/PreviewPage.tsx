@@ -20,7 +20,7 @@ const STANDARD_DOC_COLORS = [
 
 const PreviewPage: React.FC = () => {
   const navigate = useNavigate();
-  const { sessionId, filename, documentModel } = useAppStore();
+  const { sessionId, filename, documentModel, currentUser } = useAppStore();
   const [page, setPage] = useState(1);
   const [viewMode, setViewMode] = useState<ViewMode>('split');
 
@@ -265,6 +265,10 @@ const PreviewPage: React.FC = () => {
   if (!sessionId) return <Navigate to="/" replace />;
 
   const handleDownload = async () => {
+    if (!currentUser) {
+      navigate('/login?redirect=/preview');
+      return;
+    }
     setDownloadingType('docx');
     try {
       const baseName = filename ? filename.replace(/\.[^/.]+$/, '').replace(/_formatted$/, '') : `document_${sessionId.slice(0, 8)}`;
@@ -277,6 +281,10 @@ const PreviewPage: React.FC = () => {
   };
 
   const handleDownloadPdf = async () => {
+    if (!currentUser) {
+      navigate('/login?redirect=/preview');
+      return;
+    }
     setDownloadingType('pdf');
     try {
       const baseName = filename ? filename.replace(/\.[^/.]+$/, '').replace(/_formatted$/, '') : `document_${sessionId.slice(0, 8)}`;
