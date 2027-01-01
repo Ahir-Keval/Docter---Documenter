@@ -20,6 +20,27 @@ export const ProfilePage: React.FC = () => {
   const [avatarUrl, setAvatarUrl] = useState(currentUser?.avatar_url || '');
   const [loading, setLoading] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [confirmDeleteAccount, setConfirmDeleteAccount] = useState(false);
+
+  const handleDeleteAccount = async () => {
+    setIsDeleting(true);
+    try {
+      const token = localStorage.getItem('auth_token');
+      const res = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:8000'}/auth/account`, {
+        method: 'DELETE',
+        credentials: 'include',
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!res.ok) throw new Error('Failed to delete account');
+      localStorage.removeItem('auth_token');
+      localStorage.removeItem('docter-storage');
+      window.location.href = '/login';
+    } catch {
+      setIsDeleting(false);
+      setConfirmDeleteAccount(false);
+    }
+  };
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -371,8 +392,53 @@ export const ProfilePage: React.FC = () => {
             <Shield size={16} color="var(--primary)" />
             <span>Account secured with Supabase Cloud DB & HttpOnly JWT cookies</span>
           </div>
+          <div style={{ marginTop: '1.25rem', display: 'flex', justifyContent: 'flex-end' }}>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => setConfirmDeleteAccount(true)}
+              style={{ backgroundColor: 'rgba(220, 38, 38, 0.1)', color: '#DC2626', border: '1px solid rgba(220, 38, 38, 0.25)', fontSize: '0.85rem' }}
+            >
+              Delete Account
+            </button>
+          </div>
         </div>
       </div>
+
+      {confirmDeleteAccount && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(15, 23, 42, 0.45)',
+            backdropFilter: 'blur(3px)',
+            zIndex: 9999,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '1rem',
+          }}
+          onClick={() => !isDeleting && setConfirmDeleteAccount(false)}
+        >
+          <div className="card card-static" style={{ maxWidth: '400px', width: '100%', padding: '1.5rem' }} onClick={(e) => e.stopPropagation()}>
+            <h3 className="h3" style={{ margin: '0 0 0.5rem' }}>Delete Account</h3>
+            <p className="text-muted" style={{ margin: '0 0 1.25rem', fontSize: '0.9rem' }}>
+              Are you sure you want to permanently delete your account? This cannot be undone.
+            </p>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
+              <button className="btn btn-secondary" disabled={isDeleting} onClick={() => setConfirmDeleteAccount(false)}>Cancel</button>
+              <button
+                className="btn"
+                disabled={isDeleting}
+                style={{ backgroundColor: '#DC2626', color: '#FFFFFF', border: 'none' }}
+                onClick={handleDeleteAccount}
+              >
+                {isDeleting ? 'Deleting...' : 'Delete Account'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </motion.div>
   );
 };
