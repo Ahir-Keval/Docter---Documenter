@@ -63,6 +63,7 @@ const PreviewPage: React.FC = () => {
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [isDownloadOpen, setIsDownloadOpen] = useState(false);
   const [downloadingType, setDownloadingType] = useState<'docx' | 'pdf' | null>(null);
+  const [loginPromptType, setLoginPromptType] = useState<'docx' | 'pdf' | null>(null);
 
   // Option 1: AI Tone & Clarity Rewriter State
   const [showRewriterModal, setShowRewriterModal] = useState(false);
@@ -262,11 +263,23 @@ const PreviewPage: React.FC = () => {
     }
   };
 
+  useEffect(() => {
+    if (!currentUser || !sessionId) return;
+    const pending = sessionStorage.getItem('docter_pending_download');
+    if (pending === 'docx') {
+      sessionStorage.removeItem('docter_pending_download');
+      handleDownload();
+    } else if (pending === 'pdf') {
+      sessionStorage.removeItem('docter_pending_download');
+      handleDownloadPdf();
+    }
+  }, [currentUser, sessionId]);
+
   if (!sessionId) return <Navigate to="/" replace />;
 
   const handleDownload = async () => {
     if (!currentUser) {
-      navigate('/login?redirect=/preview');
+      setLoginPromptType('docx');
       return;
     }
     setDownloadingType('docx');
@@ -282,7 +295,7 @@ const PreviewPage: React.FC = () => {
 
   const handleDownloadPdf = async () => {
     if (!currentUser) {
-      navigate('/login?redirect=/preview');
+      setLoginPromptType('pdf');
       return;
     }
     setDownloadingType('pdf');
@@ -540,7 +553,47 @@ const PreviewPage: React.FC = () => {
                     </button>
                   </div>
                 </div>
-              </motion.div>
+                {loginPromptType && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(15, 23, 42, 0.45)',
+            backdropFilter: 'blur(3px)',
+            zIndex: 9999,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '1rem',
+          }}
+          onClick={() => setLoginPromptType(null)}
+        >
+          <div
+            className="card card-static"
+            style={{ maxWidth: '400px', width: '100%', padding: '1.5rem' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="h3" style={{ margin: '0 0 0.5rem' }}>Login Required</h3>
+            <p className="text-muted" style={{ margin: '0 0 1.25rem', fontSize: '0.9rem', lineHeight: 1.5 }}>
+              You&apos;ll need to log in to download this document and save it to your library.
+            </p>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
+              <button className="btn btn-secondary" onClick={() => setLoginPromptType(null)}>Cancel</button>
+              <button
+                className="btn btn-primary"
+                onClick={() => {
+                  sessionStorage.setItem('docter_pending_download', loginPromptType);
+                  setLoginPromptType(null);
+                  navigate('/login?redirect=/preview');
+                }}
+              >
+                Log in to Download
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </motion.div>
             )}
           </AnimatePresence>
 
@@ -842,7 +895,47 @@ const PreviewPage: React.FC = () => {
             <div onClick={(e) => e.stopPropagation()} style={{ maxHeight: '90vh', maxWidth: '90vw', overflow: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'center', marginTop: '2rem' }}>
               <img src={modalImage.src} alt={modalImage.title} style={{ maxHeight: '85vh', maxWidth: '85vw', objectFit: 'contain', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.5)', borderRadius: '6px', backgroundColor: 'white' }} />
             </div>
-          </motion.div>
+            {loginPromptType && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(15, 23, 42, 0.45)',
+            backdropFilter: 'blur(3px)',
+            zIndex: 9999,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '1rem',
+          }}
+          onClick={() => setLoginPromptType(null)}
+        >
+          <div
+            className="card card-static"
+            style={{ maxWidth: '400px', width: '100%', padding: '1.5rem' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="h3" style={{ margin: '0 0 0.5rem' }}>Login Required</h3>
+            <p className="text-muted" style={{ margin: '0 0 1.25rem', fontSize: '0.9rem', lineHeight: 1.5 }}>
+              You&apos;ll need to log in to download this document and save it to your library.
+            </p>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
+              <button className="btn btn-secondary" onClick={() => setLoginPromptType(null)}>Cancel</button>
+              <button
+                className="btn btn-primary"
+                onClick={() => {
+                  sessionStorage.setItem('docter_pending_download', loginPromptType);
+                  setLoginPromptType(null);
+                  navigate('/login?redirect=/preview');
+                }}
+              >
+                Log in to Download
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </motion.div>
         )}
       </AnimatePresence>
 
@@ -948,6 +1041,46 @@ const PreviewPage: React.FC = () => {
         </div>
       )}
 
+      {loginPromptType && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(15, 23, 42, 0.45)',
+            backdropFilter: 'blur(3px)',
+            zIndex: 9999,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '1rem',
+          }}
+          onClick={() => setLoginPromptType(null)}
+        >
+          <div
+            className="card card-static"
+            style={{ maxWidth: '400px', width: '100%', padding: '1.5rem' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="h3" style={{ margin: '0 0 0.5rem' }}>Login Required</h3>
+            <p className="text-muted" style={{ margin: '0 0 1.25rem', fontSize: '0.9rem', lineHeight: 1.5 }}>
+              You&apos;ll need to log in to download this document and save it to your library.
+            </p>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
+              <button className="btn btn-secondary" onClick={() => setLoginPromptType(null)}>Cancel</button>
+              <button
+                className="btn btn-primary"
+                onClick={() => {
+                  sessionStorage.setItem('docter_pending_download', loginPromptType);
+                  setLoginPromptType(null);
+                  navigate('/login?redirect=/preview');
+                }}
+              >
+                Log in to Download
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </motion.div>
   );
 };

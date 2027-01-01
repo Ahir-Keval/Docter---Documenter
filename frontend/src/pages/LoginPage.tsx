@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Navigate, Link, useNavigate } from 'react-router-dom';
+import { Navigate, Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Mail, Lock, LogIn, AlertCircle } from 'lucide-react';
 import { GoogleLogin } from '@react-oauth/google';
@@ -19,7 +19,9 @@ const LoginPage: React.FC = () => {
   const [otp, setOtp] = useState('');
   const [otpSent, setOtpSent] = useState(false);
 
-  if (currentUser) return <Navigate to="/" replace />;
+  const [searchParams] = useSearchParams();
+  const redirectTo = searchParams.get('redirect') || (sessionStorage.getItem('docter_pending_download') ? '/preview' : '/');
+  if (currentUser) return <Navigate to={redirectTo} replace />;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -55,7 +57,7 @@ const LoginPage: React.FC = () => {
       }
       const user = await apiClient.login(email, password);
       setCurrentUser({ id: user.id, email: user.email });
-      navigate('/');
+      navigate(redirectTo);
     } catch (err: any) {
       setError(err.message || 'Login failed');
     } finally {
@@ -141,7 +143,7 @@ const LoginPage: React.FC = () => {
                   try {
                     const user = await apiClient.loginWithGoogle(credentialResponse.credential);
                     setCurrentUser({ id: user.id, email: user.email });
-                    navigate('/');
+                    navigate(redirectTo);
                   } catch (err: any) {
                     setError(err.message || 'Google login failed');
                   } finally {

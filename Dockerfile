@@ -22,6 +22,7 @@ COPY . .
 
 # Expose port (Railway / Render sets PORT env variable dynamically)
 ENV PORT=8000
+ENV PYTHONUNBUFFERED=1
 EXPOSE 8000
 
 # Start Uvicorn backend server
