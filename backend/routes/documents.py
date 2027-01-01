@@ -7,7 +7,7 @@ import os
 import time
 import json
 import re as _re
-from backend.auth.dependencies import get_current_user
+from backend.auth.dependencies import get_current_user, get_optional_user
 from backend.storage.session import SessionManager
 from backend.parser.models import DocumentModel
 from backend.parser.extractor import extract_document
@@ -96,7 +96,7 @@ def _get_document_download_name(session_id: str, ext: str = "docx") -> str:
 @router.post("/upload")
 def upload_document(
     file: UploadFile = File(...),
-    current_user: dict = Depends(get_current_user),
+    current_user: Optional[dict] = Depends(get_optional_user),
 ):
     """Accept .docx, store in session temp dir, return session_id"""
     filename = getattr(file, "filename", "") or "document.docx"
@@ -126,7 +126,7 @@ async def analyze_document(
     provider_type: str = "groq",
     api_key: str = "",
     model: str = "",
-    current_user: dict = Depends(get_current_user),
+    current_user: Optional[dict] = Depends(get_optional_user),
 ):
     """Parse + classify -> return DocumentModel + FormattingPlan"""
     import docx
@@ -233,7 +233,7 @@ async def approve_plan(
     strict_mode: bool = False,
     resume_mode: str = "original_layout",
     target_pages: int = 1,
-    current_user: dict = Depends(get_current_user),
+    current_user: Optional[dict] = Depends(get_optional_user),
 ):
     """Accept approved plan, run formatting pipeline."""
     session_dir = SessionManager.get_session_dir(session_id)
@@ -304,12 +304,19 @@ async def approve_plan(
         template_name=template_name,
         total_changes=len(changes),
         status="completed",
-        user_id=current_user["id"],
+        user_id=current_user["id"] if current_user else None,
     )
 
     await run_in_threadpool(
         render_document_preview, out_path, session_dir, prefix="formatted_page", force_rerender=True
     )
+
+    try:
+        from backend.storage.cloud_storage import CloudStorageManager
+        if os.path.exists(out_path):
+            await run_in_threadpool(CloudStorageManager.upload_file, out_path, f"{session_id}/formatted.docx")
+    except Exception:
+        pass
 
     resp = {"status": "success", "session_id": session_id, "file_ready": True}
     if resume_meta is not None:
@@ -323,7 +330,7 @@ async def quick_format(
     template_name: str = "Native",
     resume_mode: str = "original_layout",
     target_pages: int = 1,
-    current_user: dict = Depends(get_current_user),
+    current_user: Optional[dict] = Depends(get_optional_user),
 ):
     """
     One-click format: skips LLM analysis entirely.
@@ -381,6 +388,13 @@ async def quick_format(
             )
         render_document_preview(out_path, session_dir, prefix="formatted_page", force_rerender=True)
 
+        try:
+            from backend.storage.cloud_storage import CloudStorageManager
+            if os.path.exists(out_path):
+                CloudStorageManager.upload_file(out_path, f"{session_id}/formatted.docx")
+        except Exception:
+            pass
+
         changes = load_changes(session_dir)
         # Preserve original uploaded filename so download uses it instead of "formatted.docx"
         _meta_path = os.path.join(session_dir, "meta.json")
@@ -396,7 +410,7 @@ async def quick_format(
             template_name=template_name,
             total_changes=len(changes),
             status="completed",
-            user_id=current_user["id"],
+            user_id=current_user["id"] if current_user else None,
         )
 
     await run_in_threadpool(_quick_process)
@@ -536,6 +550,24 @@ def download_document(session_id: str, current_user: dict = Depends(get_current_
 
     if not os.path.exists(formatted_path):
         raise HTTPException(status_code=404, detail="Formatted document not found")
+
+    # Claim guest-uploaded document into the logged-in user's library
+    try:
+        session_dir = SessionManager.get_session_dir(session_id)
+        _meta_path = os.path.join(session_dir, "meta.json")
+        _orig_filename = "formatted.docx"
+        if os.path.exists(_meta_path):
+            with open(_meta_path, "r") as _mf:
+                _orig_filename = json.load(_mf).get("filename") or "formatted.docx"
+        save_document_record(
+            session_id=session_id,
+            filename=_orig_filename,
+            file_size=os.path.getsize(formatted_path),
+            status="completed",
+            user_id=current_user["id"],
+        )
+    except Exception:
+        pass
 
     download_filename = _get_document_download_name(session_id, "docx")
     return FileResponse(

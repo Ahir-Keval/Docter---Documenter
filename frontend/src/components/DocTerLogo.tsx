@@ -16,7 +16,7 @@ export const DocTerLogo: React.FC<DocTerLogoProps> = ({ size = 'md', onEasterEgg
 
   // Progressive scale animation on each click (1 -> 5)
   const clickScales = [1, 1.05, 1.11, 1.18, 1.26];
-  const currentScale = clickCount > 0 ? clickScales[Math.min(clickCount, 4)] : isHovered ? 1.02 : 1;
+  const currentScale = clickCount > 0 ? clickScales[Math.min(clickCount, 4)] : 1;
 
   const handleClick = (e: React.MouseEvent) => {
     if (!onEasterEggTrigger) return;
@@ -49,8 +49,8 @@ export const DocTerLogo: React.FC<DocTerLogoProps> = ({ size = 'md', onEasterEgg
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
       onClick={handleClick}
-      animate={{ scale: currentScale }}
-      transition={{ type: 'spring', stiffness: 450, damping: 18 }}
+      animate={clickCount > 0 ? { scale: currentScale } : undefined}
+      transition={{ duration: 0.2, ease: 'easeOut' }}
       style={{
         display: 'inline-flex',
         alignItems: 'center',
@@ -89,7 +89,7 @@ export const DocTerLogo: React.FC<DocTerLogoProps> = ({ size = 'md', onEasterEgg
           strokeWidth="1.75"
           strokeLinecap="round"
           strokeLinejoin="round"
-          animate={{ scale: isHovered ? 1.05 : 1 }}
+          animate={{ scale: 1 }}
           transition={{ duration: 0.25 }}
         />
 
@@ -147,32 +147,25 @@ export const DocTerLogo: React.FC<DocTerLogoProps> = ({ size = 'md', onEasterEgg
             fontSize,
             fontWeight: 800,
             letterSpacing: '-0.035em',
+            alignItems: 'baseline',
             fontFamily: 'var(--font-sans)',
           }}
         >
           <span style={{ color: 'var(--primary)' }}>Doc</span>
 
-          <motion.span
-            initial={{ width: 0, opacity: 0, scaleX: 0.5 }}
-            animate={{
-              width: isHovered ? 'auto' : 0,
-              opacity: isHovered ? 1 : 0,
-              scaleX: isHovered ? 1 : 0.5,
-            }}
-            transition={{
-              duration: 0.4,
-              ease: [0.16, 1, 0.3, 1],
-            }}
+          <span
             style={{
               overflow: 'hidden',
               display: 'inline-block',
               whiteSpace: 'nowrap',
               color: 'var(--primary)',
-              transformOrigin: 'left center',
+              maxWidth: isHovered ? '72px' : '0px',
+              opacity: isHovered ? 1 : 0,
+              transition: 'max-width 0.25s ease-out, opacity 0.2s ease-out',
             }}
           >
             umen
-          </motion.span>
+          </span>
 
           <span style={{ color: 'var(--accent)' }}>
             {isHovered ? 'ter' : 'Ter'}

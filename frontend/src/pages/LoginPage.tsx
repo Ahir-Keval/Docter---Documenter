@@ -14,14 +14,45 @@ const LoginPage: React.FC = () => {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [resetMode, setResetMode] = useState(false);
+  const [resetMsg, setResetMsg] = useState<string | null>(null);
+  const [otp, setOtp] = useState('');
+  const [otpSent, setOtpSent] = useState(false);
 
   if (currentUser) return <Navigate to="/" replace />;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setResetMsg(null);
     setLoading(true);
     try {
+      if (resetMode) {
+        if (!otpSent) {
+          const res = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:8000'}/auth/send-otp`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, purpose: 'reset' }),
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.detail || 'Failed to send code');
+          setOtpSent(true);
+          setResetMsg('6-digit verification code sent to your email.');
+          return;
+        }
+        const res = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:8000'}/auth/reset-password`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password, otp }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Password reset failed');
+        setResetMsg(data.message || 'Password updated. You can now sign in.');
+        setResetMode(false);
+        setOtpSent(false);
+        setOtp('');
+        return;
+      }
       const user = await apiClient.login(email, password);
       setCurrentUser({ id: user.id, email: user.email });
       navigate('/');
@@ -209,6 +240,36 @@ const LoginPage: React.FC = () => {
               </div>
             </div>
 
+            {resetMode && otpSent && (
+              <div style={{ marginBottom: '1rem' }}>
+                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.4rem', color: 'var(--text-main)' }}>
+                  6-Digit Verification Code
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={otp}
+                  onChange={e => setOtp(e.target.value)}
+                  placeholder="123456"
+                  style={{
+                    width: '100%', boxSizing: 'border-box',
+                    padding: '0.65rem 0.875rem',
+                    borderRadius: 'var(--radius-md)',
+                    border: '1.5px solid var(--border)',
+                    backgroundColor: 'var(--bg-main)',
+                    color: 'var(--text-main)',
+                    fontSize: '0.95rem',
+                  }}
+                />
+              </div>
+            )}
+
+            {resetMsg && (
+              <div style={{ padding: '0.75rem', marginBottom: '1rem', borderRadius: 'var(--radius-md)', backgroundColor: '#DCFCE7', color: '#166534', fontSize: '0.85rem' }}>
+                {resetMsg}
+              </div>
+            )}
+
             <button
               id="login-submit"
               type="submit"
@@ -216,8 +277,18 @@ const LoginPage: React.FC = () => {
               className="btn btn-primary"
               style={{ width: '100%', justifyContent: 'center', padding: '0.75rem', fontSize: '1rem', fontWeight: 700, marginTop: '0.25rem' }}
             >
-              {loading ? 'Signing in...' : 'Sign in'}
+              {loading ? (resetMode ? (otpSent ? 'Updating...' : 'Sending code...') : 'Signing in...') : (resetMode ? (otpSent ? 'Update Password' : 'Send Verification Code') : 'Sign in')}
             </button>
+
+            <div style={{ textAlign: 'right', marginTop: '0.6rem' }}>
+              <button
+                type="button"
+                onClick={() => { setResetMode(!resetMode); setError(null); setResetMsg(null); }}
+                style={{ background: 'none', border: 'none', color: 'var(--accent)', fontSize: '0.82rem', cursor: 'pointer', padding: 0 }}
+              >
+                {resetMode ? 'Back to Sign in' : 'Forgot password?'}
+              </button>
+            </div>
           </form>
         </div>
 

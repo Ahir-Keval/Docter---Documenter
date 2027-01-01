@@ -39,6 +39,7 @@ const HistoryPage: React.FC = () => {
   const [selectedDocIds, setSelectedDocIds] = useState<string[]>([]);
   const [selectedBatchIds, setSelectedBatchIds] = useState<string[]>([]);
   const [isDownloadingSelected, setIsDownloadingSelected] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState<{ type: 'document' | 'batch'; count: number } | null>(null);
 
   const fetchHistory = async () => {
     setLoading(true);
@@ -126,16 +127,9 @@ const HistoryPage: React.FC = () => {
     }
   };
 
-  const handleDeleteSelectedDocs = async () => {
+  const handleDeleteSelectedDocs = () => {
     if (selectedDocIds.length === 0) return;
-    if (!window.confirm(`Are you sure you want to delete ${selectedDocIds.length} selected document(s)?`)) return;
-    try {
-      await Promise.all(selectedDocIds.map(sessionId => apiClient.deleteHistory('document', sessionId)));
-      setSelectedDocIds([]);
-      fetchHistory();
-    } catch (err: any) {
-      alert('Failed to delete selected documents: ' + err.message);
-    }
+    setConfirmDelete({ type: 'document', count: selectedDocIds.length });
   };
 
   const handleDownloadSelectedBatches = async () => {
@@ -154,15 +148,26 @@ const HistoryPage: React.FC = () => {
     }
   };
 
-  const handleDeleteSelectedBatches = async () => {
+  const handleDeleteSelectedBatches = () => {
     if (selectedBatchIds.length === 0) return;
-    if (!window.confirm(`Are you sure you want to delete ${selectedBatchIds.length} selected batch(es)?`)) return;
+    setConfirmDelete({ type: 'batch', count: selectedBatchIds.length });
+  };
+
+  const executeConfirmedDelete = async () => {
+    if (!confirmDelete) return;
+    const { type } = confirmDelete;
+    setConfirmDelete(null);
     try {
-      await Promise.all(selectedBatchIds.map(batchId => apiClient.deleteHistory('batch', batchId)));
-      setSelectedBatchIds([]);
+      if (type === 'document') {
+        await Promise.all(selectedDocIds.map(sessionId => apiClient.deleteHistory('document', sessionId)));
+        setSelectedDocIds([]);
+      } else {
+        await Promise.all(selectedBatchIds.map(batchId => apiClient.deleteHistory('batch', batchId)));
+        setSelectedBatchIds([]);
+      }
       fetchHistory();
     } catch (err: any) {
-      alert('Failed to delete selected batches: ' + err.message);
+      alert(`Failed to delete selected ${type}(s): ` + err.message);
     }
   };
 
@@ -590,6 +595,43 @@ const HistoryPage: React.FC = () => {
               </button>
               <button className="btn btn-primary" onClick={confirmAndDelete} style={{ flex: 1, backgroundColor: '#DC2626', borderColor: '#DC2626' }}>
                 Yes, Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {confirmDelete && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(15, 23, 42, 0.45)',
+            backdropFilter: 'blur(3px)',
+            zIndex: 9999,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '1rem',
+          }}
+          onClick={() => setConfirmDelete(null)}
+        >
+          <div
+            className="card card-static"
+            style={{ maxWidth: '400px', width: '100%', padding: '1.5rem' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="h3" style={{ margin: '0 0 0.5rem' }}>Confirm Delete</h3>
+            <p className="text-muted" style={{ margin: '0 0 1.25rem', fontSize: '0.9rem' }}>
+              Are you sure you want to delete {confirmDelete.count} selected {confirmDelete.type}(s)? This action cannot be undone.
+            </p>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
+              <button className="btn btn-secondary" onClick={() => setConfirmDelete(null)}>Cancel</button>
+              <button
+                className="btn"
+                style={{ backgroundColor: '#DC2626', color: '#FFFFFF', border: 'none' }}
+                onClick={executeConfirmedDelete}
+              >
+                Delete
               </button>
             </div>
           </div>

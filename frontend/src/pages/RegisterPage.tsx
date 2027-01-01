@@ -15,6 +15,8 @@ const RegisterPage: React.FC = () => {
   const [confirm, setConfirm] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [otp, setOtp] = useState('');
+  const [otpSent, setOtpSent] = useState(false);
 
   if (currentUser) return <Navigate to="/" replace />;
 
@@ -40,7 +42,24 @@ const RegisterPage: React.FC = () => {
     }
     setLoading(true);
     try {
-      await apiClient.register(email, password);
+      if (!otpSent) {
+        const res = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:8000'}/auth/send-otp`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, purpose: 'register' }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Failed to send verification code');
+        setOtpSent(true);
+        return;
+      }
+      const res = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:8000'}/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password, otp }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Registration failed');
       // Auto-login after registration
       const user = await apiClient.login(email, password);
       setCurrentUser({ id: user.id, email: user.email });
@@ -208,6 +227,30 @@ const RegisterPage: React.FC = () => {
               </div>
             </div>
 
+            {otpSent && (
+              <div>
+                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.4rem', color: 'var(--text-main)' }}>
+                  6-Digit Verification Code
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={otp}
+                  onChange={e => setOtp(e.target.value)}
+                  placeholder="123456"
+                  style={{
+                    width: '100%', boxSizing: 'border-box',
+                    padding: '0.65rem 0.875rem',
+                    borderRadius: 'var(--radius-md)',
+                    border: '1.5px solid var(--border)',
+                    backgroundColor: 'var(--bg-main)',
+                    color: 'var(--text-main)',
+                    fontSize: '0.95rem',
+                  }}
+                />
+              </div>
+            )}
+
             <button
               id="reg-submit"
               type="submit"
@@ -215,7 +258,7 @@ const RegisterPage: React.FC = () => {
               className="btn btn-primary"
               style={{ width: '100%', justifyContent: 'center', padding: '0.75rem', fontSize: '1rem', fontWeight: 700, marginTop: '0.25rem' }}
             >
-              {loading ? 'Creating account...' : 'Create account'}
+              {loading ? (otpSent ? 'Creating account...' : 'Sending code...') : (otpSent ? 'Verify & Create account' : 'Send Verification Code')}
             </button>
           </form>
         </div>

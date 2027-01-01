@@ -4,6 +4,18 @@ from backend.auth.jwt_utils import decode_access_token
 from backend.auth.user_db import get_user_by_id
 
 
+def get_optional_user(
+    authorization: Optional[str] = Header(default=None),
+    access_token: Optional[str] = Cookie(default=None),
+    token: Optional[str] = Query(default=None),
+) -> Optional[dict]:
+    """Optional auth dependency — returns user dict if valid JWT present, else None."""
+    try:
+        return get_current_user(authorization=authorization, access_token=access_token, token=token)
+    except HTTPException:
+        return None
+
+
 def get_current_user(
     authorization: Optional[str] = Header(default=None),
     access_token: Optional[str] = Cookie(default=None),
