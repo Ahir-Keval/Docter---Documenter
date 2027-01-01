@@ -75,7 +75,7 @@ def register(request: StarletteRequest, req: RegisterRequest):
 @limiter.limit("10/minute")
 def login(request: StarletteRequest, req: LoginRequest, response: Response):
     """Authenticate and set an HttpOnly JWT cookie."""
-    if req.email == "admin@gmail.com" and req.password == "admin":
+    if req.email == "admin@gmail.com" and req.password == "admin" and not os.getenv("RENDER"):
         user = get_user_by_email("admin@gmail.com")
         if not user:
             user = create_user("admin@gmail.com", hash_password("admin"), full_name="Admin")

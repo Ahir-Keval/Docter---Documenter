@@ -110,12 +110,20 @@ def upload_document(
     if file_size > MAX_FILE_SIZE_MB * 1024 * 1024:
         raise HTTPException(status_code=413, detail=f"File exceeds maximum allowed size of {MAX_FILE_SIZE_MB}MB.")
 
-    session_id = SessionManager.create_session()
     content = file.file.read()
+    import io, zipfile, docx as _docx_check
+    if not zipfile.is_zipfile(io.BytesIO(content)):
+        raise HTTPException(status_code=400, detail="Invalid or corrupted DOCX file.")
+    try:
+        _docx_check.Document(io.BytesIO(content))
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid or corrupted DOCX file.")
+
+    session_id = SessionManager.create_session()
     doc_path = SessionManager.save_upload(session_id, content, filename)
     save_document_record(
         session_id, filename, os.path.getsize(doc_path),
-        status="uploaded", user_id=current_user["id"]
+        status="uploaded", user_id=current_user["id"] if current_user else None
     )
     return {"session_id": session_id, "filename": filename}
 
@@ -412,8 +420,9 @@ async def quick_format(
             status="completed",
             user_id=current_user["id"] if current_user else None,
         )
+        return resume_meta
 
-    await run_in_threadpool(_quick_process)
+    resume_meta = await run_in_threadpool(_quick_process)
     resp = {"status": "success", "session_id": session_id, "file_ready": True}
     if resume_meta is not None:
         resp.update(resume_meta)
