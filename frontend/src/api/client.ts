@@ -16,7 +16,8 @@ async function apiFetch(url: string, options: RequestInit = {}): Promise<Respons
 
   const res = await fetch(url, { ...options, headers, credentials: 'include' });
   if (res.status === 401) {
-    if (window.location.pathname !== '/login' && window.location.pathname !== '/register') {
+    const publicPaths = ['/', '/template', '/plan', '/processing', '/preview', '/about', '/privacy', '/terms', '/login', '/register'];
+    if (!publicPaths.includes(window.location.pathname)) {
       localStorage.removeItem('auth_token');
       localStorage.removeItem('docter-storage');
       window.location.href = '/login';
