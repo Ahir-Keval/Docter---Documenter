@@ -147,7 +147,6 @@ export const DocTerLogo: React.FC<DocTerLogoProps> = ({ size = 'md', onEasterEgg
             fontSize,
             fontWeight: 800,
             letterSpacing: '-0.035em',
-            alignItems: 'baseline',
             fontFamily: 'var(--font-sans)',
           }}
         >
