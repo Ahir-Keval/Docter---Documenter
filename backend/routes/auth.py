@@ -154,6 +154,8 @@ def delete_account_endpoint(response: Response, user: dict = Depends(get_current
     supabase = get_supabase_client()
     if supabase:
         try:
+            supabase.table("documents").delete().eq("user_id", user["id"]).execute()
+            supabase.table("batches").delete().eq("user_id", user["id"]).execute()
             supabase.table("users").delete().eq("id", user["id"]).execute()
         except Exception:
             pass
@@ -161,6 +163,8 @@ def delete_account_endpoint(response: Response, user: dict = Depends(get_current
         from backend.auth.user_db import get_db_connection
         conn = get_db_connection()
         try:
+            conn.execute("DELETE FROM documents WHERE user_id = ?", (user["id"],))
+            conn.execute("DELETE FROM batches WHERE user_id = ?", (user["id"],))
             conn.execute("DELETE FROM users WHERE id = ?", (user["id"],))
             conn.commit()
         finally:

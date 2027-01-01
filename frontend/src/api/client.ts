@@ -1,6 +1,6 @@
 import type { CurrentUser } from '../store/session';
 
-const API_BASE = import.meta.env.VITE_API_BASE ?? (import.meta.env.PROD ? '' : 'http://localhost:8000');
+export const API_BASE = import.meta.env.VITE_API_BASE ?? (import.meta.env.PROD ? '' : 'http://localhost:8000');
 
 if (import.meta.env.PROD && !import.meta.env.VITE_API_BASE) {
   console.error("CRITICAL: VITE_API_BASE is missing in production. API calls will fail due to Vercel rewrites intercepting relative paths. Please configure VITE_API_BASE in Vercel project settings.");
