@@ -19,6 +19,27 @@ def generate_and_send_otp(email: str, purpose: str = "reset") -> bool:
     code = f"{random.randint(100000, 999999)}"
     _OTP_STORE[(email.lower(), purpose)] = (code, time.time() + OTP_TTL_SECONDS)
 
+    resend_key = os.getenv("RESEND_API_KEY", "").strip()
+    if resend_key:
+        try:
+            import httpx
+            from_addr = os.getenv("RESEND_FROM", "DocTer <onboarding@resend.dev>")
+            r = httpx.post(
+                "https://api.resend.com/emails",
+                headers={"Authorization": f"Bearer {resend_key}", "Content-Type": "application/json"},
+                json={
+                    "from": from_addr,
+                    "to": [email],
+                    "subject": f"DocTer Verification Code: {code}",
+                    "text": f"Your DocTer verification code is: {code}\n\nThis code expires in 10 minutes.",
+                },
+                timeout=10.0,
+            )
+            return r.status_code in (200, 201)
+        except Exception as e:
+            print(f"[OTP] Resend failed for {email}: {e}")
+            return False
+
     smtp_user = os.getenv("SMTP_USER", "").strip()
     smtp_pass = os.getenv("SMTP_PASS", "").strip()
     smtp_host = os.getenv("SMTP_HOST", "smtp.gmail.com").strip()
