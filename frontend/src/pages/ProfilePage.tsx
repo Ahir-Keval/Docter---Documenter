@@ -12,7 +12,7 @@ import {
   Link as LinkIcon,
 } from 'lucide-react';
 import { useAppStore } from '../store/session';
-import { apiClient } from '../api/client';
+import { apiClient, API_BASE } from '../api/client';
 
 export const ProfilePage: React.FC = () => {
   const { currentUser, setCurrentUser } = useAppStore();
@@ -27,16 +27,20 @@ export const ProfilePage: React.FC = () => {
     setIsDeleting(true);
     try {
       const token = localStorage.getItem('auth_token');
-      const res = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:8000'}/auth/account`, {
+      const res = await fetch(`${API_BASE}/auth/account`, {
         method: 'DELETE',
         credentials: 'include',
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
-      if (!res.ok) throw new Error('Failed to delete account');
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.detail || 'Failed to delete account');
+      }
       localStorage.removeItem('auth_token');
       localStorage.removeItem('docter-storage');
       window.location.href = '/login';
-    } catch {
+    } catch (err: any) {
+      alert(err?.message || 'Failed to delete account');
       setIsDeleting(false);
       setConfirmDeleteAccount(false);
     }
