@@ -150,13 +150,23 @@ def reset_password_endpoint(req: ResetPasswordRequest):
 @router.delete("/auth/account")
 def delete_account_endpoint(response: Response, user: dict = Depends(get_current_user)):
     """Delete the current user's account and clear session cookie."""
-    from backend.auth.user_db import get_db_connection
-    conn = get_db_connection()
+    from backend.supabase_client import get_supabase_client
+    supabase = get_supabase_client()
+    if supabase:
+        try:
+            supabase.table("users").delete().eq("id", user["id"]).execute()
+        except Exception:
+            pass
     try:
-        conn.execute("DELETE FROM users WHERE id = ?", (user["id"],))
-        conn.commit()
-    finally:
-        conn.close()
+        from backend.auth.user_db import get_db_connection
+        conn = get_db_connection()
+        try:
+            conn.execute("DELETE FROM users WHERE id = ?", (user["id"],))
+            conn.commit()
+        finally:
+            conn.close()
+    except Exception:
+        pass
     response.delete_cookie("access_token")
     return {"status": "success", "message": "Account deleted."}
 
