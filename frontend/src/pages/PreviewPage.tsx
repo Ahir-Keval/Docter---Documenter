@@ -263,6 +263,18 @@ const PreviewPage: React.FC = () => {
     }
   };
 
+  useEffect(() => {
+    if (!currentUser || !sessionId) return;
+    const pending = sessionStorage.getItem('docter_pending_download');
+    if (pending === 'docx') {
+      sessionStorage.removeItem('docter_pending_download');
+      handleDownload();
+    } else if (pending === 'pdf') {
+      sessionStorage.removeItem('docter_pending_download');
+      handleDownloadPdf();
+    }
+  }, [currentUser, sessionId]);
+
   if (!sessionId) return <Navigate to="/" replace />;
 
   const handleDownload = async () => {
@@ -296,18 +308,6 @@ const PreviewPage: React.FC = () => {
       setDownloadingType(null);
     }
   };
-
-  useEffect(() => {
-    if (!currentUser || !sessionId) return;
-    const pending = sessionStorage.getItem('docter_pending_download');
-    if (pending === 'docx') {
-      sessionStorage.removeItem('docter_pending_download');
-      handleDownload();
-    } else if (pending === 'pdf') {
-      sessionStorage.removeItem('docter_pending_download');
-      handleDownloadPdf();
-    }
-  }, [currentUser, sessionId]);
 
   const displayedFormattedPage = Math.min(page, formattedTotalPages);
   const displayedOriginalPage = Math.min(page, originalTotalPages);
